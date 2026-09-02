@@ -1,0 +1,183 @@
+1st screen with button of create update read delete
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_8000.
+*
+PROCESS AFTER INPUT.
+ MODULE Create_dropdown.
+ MODULE USER_COMMAND_8000.
+
+
+2nd screen
+with main screen and tab script
+
+
+
+PROCESS BEFORE OUTPUT.
+*&SPWIZARD: PBO FLOW LOGIC FOR TABSTRIP 'TC_MAIN'
+  MODULE status_9000.
+  MODULE tc_main_active_tab_set.
+  CALL SUBSCREEN tc_main_sca
+  INCLUDING g_tc_main-prog g_tc_main-subscreen.
+*
+PROCESS AFTER INPUT.
+*&SPWIZARD: PAI FLOW LOGIC FOR TABSTRIP 'TC_MAIN'
+  CALL SUBSCREEN tc_main_sca.
+  MODULE tc_main_active_tab_get.
+  MODULE Create_dropdown.
+  MODULE check_exit_command AT EXIT-COMMAND.
+  CHAIN.
+    FIELD zps_well_indent-geo_wellno.
+    FIELD gsc_indent_no.
+    Field GSC_APPROVER.
+*    Field zps_well_indent-approver.
+*    module Validation.
+    MODULE fetch_data ON CHAIN-REQUEST.
+  ENDCHAIN.
+  MODULE user_command_9000.
+
+"Subscreen 9001
+PROCESS BEFORE OUTPUT.
+* MODULE STATUS_0110.
+*
+PROCESS AFTER INPUT.
+* MODULE USER_COMMAND_0110.
+
+chain.
+module validation.
+endchain.
+
+"subscreen 9002
+PROCESS BEFORE OUTPUT.
+  MODULE status_0110.
+*
+PROCESS AFTER INPUT.
+
+  CHAIN.
+  FIELD:
+  gsc_curr_res_layer,
+  zps_well_indent-curr_perf_cnt,
+  zps_well_indent-pres_res_pres,
+  zps_well_indent-targ_res_pres,
+  zps_well_indent-pres_res_temp,
+  zps_well_indent-tvd_pres_ref,
+  zps_well_indent-tvd_targ_ref,
+  gsc_post_res_layer,
+  zps_well_indent-post_perf_cnt,
+  cb_layer,
+  cb_intrvl,
+  cb_target,
+  zps_well_indent-perf_from_1,
+  zps_well_indent-perf_to_1,
+  zps_well_indent-perf_from_2,
+  zps_well_indent-perf_to_2,
+  zps_well_indent-perf_from_3,
+  zps_well_indent-perf_to_3,
+  zps_well_indent-perf_from_4,
+  zps_well_indent-perf_to_4,
+  zps_well_indent-perf_from_5,
+  zps_well_indent-perf_to_5,
+  zps_well_indent-perf_from_6,
+  zps_well_indent-perf_to_6,
+  zps_well_indent-perf_from_7,
+  zps_well_indent-perf_to_7,
+  zps_well_indent-perf_from_8,
+  zps_well_indent-perf_to_8,
+  zps_well_indent-perf_from_9,
+  zps_well_indent-perf_to_9,
+  zps_well_indent-perf_from_10,
+  zps_well_indent-perf_to_10,
+  zps_well_indent-pperf_from_1,
+  zps_well_indent-pperf_to_1,
+  zps_well_indent-pperf_from_2,
+  zps_well_indent-pperf_to_2,
+  zps_well_indent-pperf_from_3,
+  zps_well_indent-pperf_to_3,
+  zps_well_indent-pperf_from_4,
+  zps_well_indent-pperf_to_4,
+  zps_well_indent-pperf_from_5,
+  zps_well_indent-pperf_to_5,
+  zps_well_indent-pperf_from_6,
+  zps_well_indent-pperf_to_6,
+  zps_well_indent-pperf_from_7,
+  zps_well_indent-pperf_to_7,
+  zps_well_indent-pperf_from_8,
+  zps_well_indent-pperf_to_8,
+  zps_well_indent-pperf_from_9,
+  zps_well_indent-pperf_to_9,
+  zps_well_indent-pperf_from_10,
+  zps_well_indent-pperf_to_10.
+
+    MODULE validation_tab2.
+    MODULE user_command_0110.
+  ENDCHAIN.
+
+"subscreen 9003
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_0110.
+*
+PROCESS AFTER INPUT.
+* MODULE USER_COMMAND_0110.
+chain.
+field ZPS_WELL_INDENT-COMPL_TYPE.
+field ZPS_WELL_INDENT-COMPL_DETAIL.
+field ZPS_WELL_INDENT-PROD_CSG_COND.
+field ZPS_WELL_INDENT-FISH_PRESENT.
+
+module validation_tab3.
+endchain.
+
+"subscreen 9004
+PROCESS BEFORE OUTPUT.
+  MODULE status_0110.
+*
+PROCESS AFTER INPUT.
+* MODULE USER_COMMAND_0110.
+  CHAIN.
+    FIELD gsc_production_mode_post.
+    FIELD zps_well_indent-cum_prod.
+    FIELD zps_well_indent-exp_gas_rate.
+    FIELD zps_well_indent-exp_oil_rate.
+    module validation_tab4.
+  ENDCHAIN.
+
+"subscreen 9005
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_0110.
+*
+PROCESS AFTER INPUT.
+chain.
+  FIELD gsc_woj_objective.
+  FIELD zps_well_indent-safety_remarks.
+  FIELD gsc_pre_woj_obj.
+  FIELD zps_well_indent-cluster_well.
+
+module validation_tab5.
+MODULE USER_COMMAND_0110.
+ENDchain.
+
+"subscreen 9006
+PROCESS BEFORE OUTPUT.
+  MODULE status_0110.
+*
+PROCESS AFTER INPUT.
+  CHAIN.
+    FIELD gsc_primary_job.
+    FIELD gsc_secondary_job.
+    FIELD gsc_tertiary_job.
+    FIELD gsc_tent_job_plan.
+    FIELD zps_well_indent-pre_wo_req.
+    FIELD zps_well_indent-req_rig_type.
+    FIELD zps_well_indent-woj_priority.
+    FIELD zps_well_indent-req_rig_dt.
+    FIELD zps_well_indent-other_remarks.
+    FIELD zps_well_indent-job_to_be_done.
+
+    module validation_tab6.
+  ENDCHAIN.
+
+"subscreen 9007
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_0110.
+*
+PROCESS AFTER INPUT.
+ MODULE USER_COMMAND_0110.
