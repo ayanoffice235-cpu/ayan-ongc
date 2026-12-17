@@ -1,0 +1,236 @@
+*&=====================================================================*
+*&  INCLUDE: ZPS_WELL_INDENT_TOP  (Global Data Declarations)
+*&=====================================================================*
+
+TABLES: zps_well_indent,   " Well Indent DB Table
+        zps_woregion,
+        usr01.       " WO Region
+
+TYPE-POOLS: vrm.            " VRM for dropdown values
+
+*----------------------------------------------------------------------*
+*  Tabstrip Constants and Controls
+*----------------------------------------------------------------------*
+CONSTANTS: BEGIN OF c_tc_main,
+             tab1 LIKE sy-ucomm VALUE 'TC_FC1',
+             tab2 LIKE sy-ucomm VALUE 'TC_FC2',
+             tab3 LIKE sy-ucomm VALUE 'TC_FC3',
+             tab4 LIKE sy-ucomm VALUE 'TC_FC4',
+             tab5 LIKE sy-ucomm VALUE 'TC_FC5',
+             tab6 LIKE sy-ucomm VALUE 'TC_FC6',
+             tab7 LIKE sy-ucomm VALUE 'TC_FC7',
+           END OF c_tc_main.
+
+CONTROLS: tc_main TYPE TABSTRIP.
+
+DATA: BEGIN OF g_tc_main,
+        subscreen   LIKE sy-dynnr,
+        prog        LIKE sy-repid VALUE 'ZPS_WELL_INDENT',
+        pressed_tab LIKE sy-ucomm VALUE c_tc_main-tab1,
+      END OF g_tc_main.
+
+*----------------------------------------------------------------------*
+*  Type Declarations
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF ty_well_header,
+         wellno            TYPE zps_well_indent-geo_wellno,
+         field             TYPE zps_woregion-well_field,
+         asset             TYPE zps_well_indent-asset,
+         wellid            TYPE zps_well_indent-wellid,
+         well_profile      TYPE zps_well_indent-well_profile,
+         platform          TYPE zps_well_indent-platform,
+         surface_latitude  TYPE zps_well_indent-surf_lat,
+         surface_longitude TYPE zps_well_indent-surf_lon,
+       END OF ty_well_header.
+
+TYPES: BEGIN OF ty_fields,
+         well_field TYPE zwellfield,
+       END OF ty_fields.
+
+TYPES: BEGIN OF ty_details,
+         completion_type          TYPE zps_well_indent-compl_detail,
+         surface_casing_size      TYPE zps_well_indent-surf_csg_size,
+         production_casing_weight TYPE zps_well_indent-prod_csg_wght,
+         production_casing_grade  TYPE zps_well_indent-prod_csg_grade,
+         well_drilling_date       TYPE zps_well_indent-well_drill_dt,
+       END OF ty_details.
+
+TYPES: BEGIN OF ty_objective,
+         mstcode   TYPE zqcode,
+         code_desc TYPE desc35,
+       END OF ty_objective.
+
+TYPES: BEGIN OF ty_productionmode,
+         prd_mth_cd TYPE oiu_prd_mth_cd,
+         prd_mth_de TYPE oiu_prd_mth_de,
+       END OF ty_productionmode.
+
+TYPES : BEGIN OF ty_jobs,
+          mstgrp type   ZMSTGRP,
+          mstcode type ZQCODE,
+          code_desc type  DESC35,
+          txt70 type TXT70,
+        end of TY_jobs.
+
+*----------------------------------------------------------------------*
+*  Menu Painter Tab Types
+*----------------------------------------------------------------------*
+TYPES:   BEGIN OF tab_type,
+          fcode  LIKE rsmpe-func,
+        END OF tab_type.
+
+DATA: tab    TYPE STANDARD TABLE OF tab_type WITH NON-UNIQUE DEFAULT KEY INITIAL SIZE 10,
+      gs_tab TYPE tab_type.
+
+*----------------------------------------------------------------------*
+*  Global Data
+*----------------------------------------------------------------------*
+* primary secondary job
+data :GT_WOJOB TYPE table of ty_jobs,
+      gs_WOJOB type ty_jobs,
+      GT_WOJOB_FILTER type TABLE of ty_jobs,
+      GS_WOJOB_FILTER type ty_jobs.
+
+
+Data : GT_JOBGRP type table of char30.
+Data : GSC_JOBGRP type text70.
+Data : GV_jobgrp_pre type text70.
+DATA: gs_zps_well_indent TYPE zps_well_indent.
+
+DATA: gs_well_header TYPE ty_well_header.
+
+DATA: gs_fields TYPE ty_fields,
+      gt_fields TYPE TABLE OF ty_fields.
+
+DATA: gt_details TYPE ty_details,
+      gs_details TYPE TABLE OF ty_details.
+
+DATA: gs_productionmode TYPE ty_productionmode.
+
+DATA: lt_domvalues TYPE TABLE OF dd07v,
+      ls_domvalue  TYPE dd07v.
+
+DATA: gt_domvalues TYPE TABLE OF dd07v,
+      gs_domvalue  TYPE dd07v.
+DATA: gt_domvalues_status TYPE TABLE OF dd07v,
+      gs_domvalue_status  TYPE dd07v.
+
+DATA: gt_domvalues_mth TYPE TABLE OF dd07v,
+      gs_domvalue_mth  TYPE dd07v.
+
+DATA: ok_code LIKE sy-ucomm.
+
+DATA: gv_indent           TYPE zindentid,
+      gv_number_generated TYPE c,
+      gv_docid_generated TYPE c.
+
+DATA: gv_drpdown_flag TYPE char1,
+      gv_fix_flag     TYPE char1,
+      gv_dropdown     TYPE char1.
+
+DATA: gv_flag TYPE bool.
+
+*  Dropdown tables
+DATA: lt_values TYPE vrm_values,
+      ls_value  TYPE vrm_value.
+
+DATA: gt_woj_priority    TYPE vrm_values,
+      gt_completion_type TYPE vrm_values,
+      gt_comletion_dtl   TYPE vrm_values,
+      gt_onland          TYPE vrm_values,
+      gt_offshore        TYPE vrm_values,
+      gt_fluid_type      type vrm_values,
+      gt_category        Type vrm_values,
+      gt_spm             Type vrm_values.
+
+DATA: ok_submit TYPE sy-ucomm.
+
+DATA: gv_pre_well_no TYPE zps_well_indent-geo_wellno,
+      gv_bukrs       TYPE bukrs.
+
+*  Screen display fields (descriptions shown on screen)
+DATA: gv_well_comple_num       TYPE oiu_wc_no,
+      gsc_woj_objective        TYPE desc35,
+      gsc_primary_job          TYPE desc35,
+      gsc_secondary_job        TYPE desc35,
+      gsc_tertiary_job         TYPE desc35,
+*      gsc_tent_job_plan        TYPE desc35,
+      gsc_QUAT_job              TYPE desc35,
+      gsc_production_mode      TYPE char40,
+      gsc_production_mode_post TYPE char40,
+      gsc_production_status    TYPE char40,
+      gsc_pre_woj_obj          TYPE desc35,
+      gsc_curr_res_layer       TYPE desc35,
+      gsc_post_res_layer       TYPE desc35,
+      gsc_indent_no            TYPE zps_well_indent-indent_no,
+      gsc_geo_wellno           TYPE zps_well_indent-geo_wellno,
+      gsc_well_type            TYPE char40,
+      GSC_PRESENT_INTERVAL     TYPE char1,
+      GSC_C_MODE               TYPE char1.  "same as previous current prod mode
+
+DATA: gt_objective TYPE TABLE OF ty_objective,
+      gs_objective TYPE ty_objective.
+
+*  Checkboxes for editable fields
+DATA: cb_layer      TYPE abap_bool,   " Reservoir Layers
+      cb_intrvl     TYPE abap_bool,   " No. of Perfs per Interval
+      cb_p_intrvl   TYPE abap_bool,   " Post Interval
+      cb_target     TYPE abap_bool,   " PVD Target
+      cb_inc_date   TYPE abap_bool,   " Initial Completion Date
+      cb_drill_date TYPE abap_bool,   " Drill Date
+      cb_clr_depth  TYPE abap_bool.   " Clear Depth
+
+DATA: gv_int_casing_count TYPE i.
+
+"  Previous (default) values for checkbox-controlled fields
+DATA: gv_p_depth      TYPE zps_well_indent-clrd_depth,
+      gv_p_inc_date   TYPE zps_well_indent-init_compl_dt,
+      gv_p_drill_date TYPE zps_well_indent-well_drill_dt.
+
+DATA: gv_operation TYPE char1.   " C=Create U=Update R=Read D=Delete
+DATA: gv_tcode     TYPE sy-tcode.
+
+
+DATA : GV_dropdown_req TYPE bool.
+* Upload
+DATA: gv_filename TYPE string,
+      gv_xstring  TYPE xstring,
+      gv_filelen  TYPE i.
+*      gs_doc      TYPE zps_indent_store.
+DATA: gs_indent_store TYPE zps_indent_store,
+      gt_indent_store TYPE STANDARD TABLE OF zps_indent_store.
+
+DATA : GSC_Uploaded TYPE bool.
+DATA : gsc_approver TYPE syuname.
+DATA :GV_current_doc TYPE numc10.
+DATA : GV_user_bukrs TYPE bukrs.
+DATA : gv_locked TYPE c LENGTH 1.
+
+
+DATA: gv_indent_no  TYPE zps_well_indent-indent_no,
+      gv_geo_wellno TYPE zps_well_indent-geo_wellno.
+
+
+
+DATA: gt_Name LIKE rgsb4 OCCURS 0 WITH HEADER LINE.
+
+
+*-- Create a range to store the data from the Set
+RANGES: R_Bname FOR usr01-bname.
+
+
+* Eight Post Reservoir Zone screen fields (GSC1 - GSC8)
+DATA: gsc1 TYPE oiu_pr_wc-reszn,
+      gsc2 TYPE oiu_pr_wc-reszn,
+      gsc3 TYPE oiu_pr_wc-reszn,
+      gsc4 TYPE oiu_pr_wc-reszn,
+      gsc5 TYPE oiu_pr_wc-reszn,
+      gsc6 TYPE oiu_pr_wc-reszn,
+      gsc7 TYPE oiu_pr_wc-reszn,
+      gsc8 TYPE oiu_pr_wc-reszn.
+
+* Flag to prefill GSC fields only once per screen load
+DATA: gv_gsc_prefilled TYPE abap_bool.
+
+* Backtick literal is a MUST, because a normal '...' literal drops trailing spaces.
+CONSTANTS: gc_zone_sep TYPE string VALUE ` + `.
