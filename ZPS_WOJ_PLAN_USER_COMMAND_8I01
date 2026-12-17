@@ -1,0 +1,1116 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_WOJ_PLAN_USER_COMMAND_8I01.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_8000  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_8000 INPUT.
+
+  CLEAR : ok_CODE.
+  ok_code =  sy-ucomm.
+
+  IF ok_CODE = 'BACK' OR ok_CODE = 'EXIT'  OR ok_CODE = 'CANCEL'.
+    LEAVE TO SCREEN 0.
+  ENDIF.
+
+  IF ok_code = 'CREA'.
+    gv_operation = 'C'.
+    CLEAR tab.
+    REFRESH tab.
+    gs_tab-fcode = 'CREA'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DELE'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'CHAN'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DISP'.
+    APPEND gs_tab TO tab.
+    CALL SCREEN 9000.
+  ELSEIF ok_code = 'DELE'.
+    gv_operation = 'D'.
+
+    CLEAR tab.
+    REFRESH tab.
+    gs_tab-fcode = 'CREA'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DELE'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'CHAN'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DISP'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'SAVE'.
+    APPEND gs_tab TO tab.
+    CALL SCREEN 9000.
+  ELSEIF ok_code = 'DISP'.
+    gv_operation = 'R'.
+    CLEAR tab.
+    REFRESH tab.
+    gs_tab-fcode = 'CREA'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DELE'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'CHAN'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DISP'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'SAVE'.
+    APPEND gs_tab TO tab.
+    CALL SCREEN 9000.
+  ELSEIF ok_code = 'CHAN'.
+    gv_operation = 'U'.
+    CLEAR tab.
+    REFRESH tab.
+    gs_tab-fcode = 'CREA'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DELE'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'CHAN'.
+    APPEND gs_tab TO tab.
+    gs_tab-fcode = 'DISP'.
+    APPEND gs_tab TO tab.
+    CALL SCREEN 9000.
+  ENDIF.
+*  G_TC_MAIN-PRESSED_TAB = 'TC_FC1'.
+  g_tc_wojplan-pressed_tab = 'TC_WOJPLAN_FC1'.
+  g_tc_wojplan-subscreen = '9001'.
+
+  IF sy-ucomm = 'CREA' OR sy-ucomm = 'CHAN' OR sy-ucomm = 'DISP' OR sy-ucomm = 'DELE'.
+    CALL SCREEN 9000.
+  ENDIF.
+
+ENDMODULE.
+*&SPWIZARD: INPUT MODULE FOR TS 'TC_WOJPLAN'. DO NOT CHANGE THIS LINE!
+*&SPWIZARD: GETS ACTIVE TAB
+MODULE tc_wojplan_active_tab_get INPUT.
+  ok_code = sy-ucomm.
+  CASE ok_code.
+    WHEN c_tc_wojplan-tab1.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab1.
+    WHEN c_tc_wojplan-tab2.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab2.
+    WHEN c_tc_wojplan-tab3.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab3.
+    WHEN c_tc_wojplan-tab4.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab4.
+*    WHEN c_tc_wojplan-tab5.
+*      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab5.
+    WHEN c_tc_wojplan-tab6.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab6.
+    WHEN c_tc_wojplan-tab7.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab7.
+    WHEN c_tc_wojplan-tab8.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab8.
+    WHEN c_tc_wojplan-tab9.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab9.
+    WHEN c_tc_wojplan-tab10.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab10.
+    WHEN c_tc_wojplan-tab11.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab11.
+    WHEN c_tc_wojplan-tab12.
+      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab12.
+    WHEN OTHERS.
+*&SPWIZARD:      DO NOTHING
+  ENDCASE.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9000  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9000 INPUT.
+  DATA lv_answer TYPE c LENGTH 1.
+  IF sy-ucomm = 'BACK' OR sy-ucomm = 'EXIT'  OR sy-ucomm = 'CANCEL'.
+
+    CALL FUNCTION 'POPUP_TO_CONFIRM'
+      EXPORTING
+        titlebar              = 'Confirm Exit'
+        text_question         = 'Unsaved data will be lost. Do you want to continue?'
+        text_button_1         = 'Yes'
+        text_button_2         = 'No'
+        default_button        = '2'
+        display_cancel_button = ' '
+      IMPORTING
+        answer                = lv_answer.
+
+    IF lv_answer = '1'.
+
+      PERFORM clear_cache.
+      LEAVE TO SCREEN 0.
+
+    ELSE.
+      MESSAGE 'Action cancelled.' TYPE 'S'.
+    ENDIF.
+
+*    LEAVE TO SCREEN 0.
+*    PERFORM clear_cache.
+
+  ELSEIF sy-ucomm =  'SAVE'.
+*    PERFORM F_Fill_Approver.
+*    PERFORM F_approver_auth.
+
+*    IF gv_operation = 'C'.
+*      PERFORM save_draft.
+*    ELSEIF gv_operation = 'U'.
+*      PERFORM save_draft.
+*    ENDIF.
+    IF gv_operation = 'C' OR gv_operation = 'U'.
+      PERFORM validate_indent_well.
+      PERFORM save_draft.
+    ENDIF.
+
+  ELSEIF  sy-ucomm = 'SUBMIT'.
+
+    PERFORM F_Fill_Approver.
+    PERFORM F_approver_auth.
+    PERFORM validate_indent_well.
+    IF gv_operation = 'C'.
+      PERFORM insert_wojplan.
+    ELSEIF gv_operation = 'U'.
+      PERFORM save_wojplan.
+    ENDIF.
+
+
+  ELSEIF sy-ucomm = 'DELETE'.
+    IF gv_operation = 'D'.
+      PERFORM Delete_WOJPLAN_record.
+    ENDIF.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  FETCH_DATA  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE fetch_data INPUT.
+
+
+  " Guard: har ENTER pe dobara fetch nahi hoga (user ke edits overwrite na ho)
+  CHECK zps_woj_plan-indent_no IS NOT INITIAL
+  AND zps_woj_plan-indent_no <> gv_woj_prev_indent.
+
+  IF gv_operation = 'C'.
+
+*    check its already exist or not if yes then give message otherwise let it process
+    SELECT SINGLE  indent_No FROM zps_woj_plan
+      INTO @DATA(lv_indent_ext)
+      WHERE indent_No = @zps_woj_plan-indent_no.
+
+    IF sy-subrc = 0.
+      MESSAGE : 'This workover plan already exist in ZPS_WOJ_PLAN, You cant create it again' TYPE 'E' DISPLAY LIKE 'I'.
+    ENDIF.
+
+**
+**    SELECT SINGLE * FROM zps_well_indent
+**      WHERE indent_no = @zps_woj_plan-indent_no
+**        AND zapprove  = 'A'
+**        AND deletion <> 'X'
+**      INTO @DATA(ls_indent).
+
+    SELECT SINGLE *
+      FROM zps_well_indent AS wi
+      WHERE wi~indent_no = @zps_woj_plan-indent_no
+        AND wi~zapprove  = 'A'
+        AND wi~deletion <> 'X'
+        AND EXISTS (
+              SELECT *
+                FROM zpscivilindent AS ci
+                WHERE ci~indent_no = wi~indent_no
+                  AND ci~zapprove  = 'A'
+                  AND ci~deletion <> 'X' )
+      INTO @DATA(ls_indent).
+
+    IF sy-subrc = 0.
+      gv_woj_prev_indent = zps_woj_plan-indent_no.
+*     Do not copy the admin/approval fields (records with zapprove='A' should not be included in the woj plan). Remove any fields from the EXCEPT list that do not exist in zps_woj_plan."
+      zps_woj_plan = CORRESPONDING #( BASE ( zps_woj_plan ) ls_indent
+                       EXCEPT zapprove approver cname cdate laeda aenam approved_remark ).
+*      zps_woj_plan-last_fluid_wgt = zps_woj_plan-last_fluid_wgt.
+      PERFORM woj_code_to_desc.
+      PERFORM woj_jobcode_to_desc.
+    ELSE.
+      MESSAGE |Indent { zps_woj_plan-indent_no } is not Approved or not Exist | TYPE 'E' DISPLAY LIKE 'I'.
+    ENDIF.
+    PERFORM Fetch_Detail_ACtion_plan.
+    PERFORM fetch_POST_WO.
+    PERFORM code_to_desc.
+
+  ELSEIF gv_operation = 'U' OR gv_operation = 'R' OR gv_operation = 'D'.
+
+    " WHERE condition apni zps_woj_plan ki key ke hisaab se adjust karo
+    SELECT SINGLE * FROM zps_woj_plan
+      WHERE indent_no = @zps_woj_plan-indent_no
+      AND deletion <> 'X'
+      INTO @DATA(ls_plan).
+
+
+    IF sy-subrc = 0.
+      gv_woj_prev_indent = zps_woj_plan-indent_no.
+      IF zps_woj_plan-zapprove = 'A'.
+        gv_post = abap_true.
+      ENDIF.
+      zps_woj_plan = ls_plan.
+      PERFORM woj_code_to_desc.
+      PERFORM woj_jobcode_to_desc.
+      PERFORM woj_postjobcode_to_desc.
+      PERFORM code_to_desc.
+      PERFORM Assign_document_value.
+*      PERFORM Display_text.
+    ELSE.
+      MESSAGE : 'Record Not Found' TYPE 'E'.
+    ENDIF.
+
+  ENDIF.
+
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  F4_INDENT_NO  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE f4_indent_no INPUT.
+
+
+
+  TYPES: BEGIN OF ty_f4,
+           geo_wellno TYPE zps_well_indent-geo_wellno,
+           indent_no  TYPE zps_well_indent-indent_no,
+           zapprove   TYPE zps_well_indent-zapprove,
+           cdate      TYPE zps_well_indent-cdate,
+         END OF ty_f4.
+
+  DATA: lt_f4     TYPE STANDARD TABLE OF ty_f4 WITH EMPTY KEY,
+        lt_return TYPE STANDARD TABLE OF ddshretval WITH EMPTY KEY,
+        lt_dynp   TYPE STANDARD TABLE OF dynpread WITH EMPTY KEY,
+        lv_repid  TYPE sy-repid,
+        lv_dynnr  TYPE sy-dynnr.
+
+  " sy-fields FM call ke baad change ho sakte hain, isliye pehle save
+  lv_repid = sy-repid.
+  lv_dynnr = sy-dynnr.
+
+  IF gv_OPERATION = 'C'.
+    " 1. F4 list ka data (explicit field list, no SELECT *)
+    SELECT geo_wellno, indent_no , zapprove , Cdate
+      FROM ZPS_WELL_indent
+      INTO TABLE @lt_f4.
+
+  ELSE.
+
+    SELECT geo_wellno, indent_no , zapprove , Cdate
+     FROM zps_woj_plan
+     INTO TABLE @lt_f4.
+  ENDIF.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'No data Found' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  SORT lt_f4 BY indent_no.
+
+  " 2. F4 popup: retfield = INDENT_NO (unique key)
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+    EXPORTING
+      retfield        = 'INDENT_NO'
+      window_title    = 'Well ID / Indent No'
+      value_org       = 'S'
+    TABLES
+      value_tab       = lt_f4
+      return_tab      = lt_return
+    EXCEPTIONS
+      parameter_error = 1
+      no_values_found = 2
+      OTHERS          = 3.
+  IF sy-subrc <> 0.
+    RETURN.
+  ENDIF.
+
+  " 3. User ne row select ki? (cancel pe lt_return empty hoga)
+  READ TABLE lt_return ASSIGNING FIELD-SYMBOL(<fs_ret>) INDEX 1.
+  IF sy-subrc <> 0.
+    RETURN.
+  ENDIF.
+
+  " 4. Selected indent no se corresponding wellid nikalo
+  READ TABLE lt_f4 ASSIGNING FIELD-SYMBOL(<fs_f4>)
+       WITH KEY indent_no = <fs_ret>-fieldval
+       BINARY SEARCH.
+  IF sy-subrc <> 0.
+    RETURN.
+  ENDIF.
+
+  " 5. Dono screen fields update
+
+  lt_dynp = VALUE #(
+    ( fieldname = 'ZPS_WOJ_PLAN-GEO_WELLNO'    fieldvalue = <fs_f4>-geo_wellno )
+    ( fieldname = 'ZPS_WOJ_PLAN-INDENT_NO' fieldvalue = <fs_f4>-indent_no ) ).
+
+
+  CALL FUNCTION 'DYNP_VALUES_UPDATE'
+    EXPORTING
+      dyname     = lv_repid
+      dynumb     = lv_dynnr
+    TABLES
+      dynpfields = lt_dynp
+    EXCEPTIONS
+      OTHERS     = 1.
+  IF sy-subrc <> 0.
+    MESSAGE 'Screen field update fail' TYPE 'S' DISPLAY LIKE 'E'.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_0110  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_0110 INPUT.
+*  total plan days
+*  IF zps_woj_plan-plnd_ilm_days IS NOT INITIAL AND zps_woj_plan-plnd_wo_days IS NOT INITIAL.
+*    zps_woj_plan-tot_plan_day = zps_woj_plan-plnd_ilm_days + zps_woj_plan-plnd_wo_days.
+*  ENDIF.
+*  IF zps_woj_plan-plnd_ilm_days IS NOT INITIAL AND zps_woj_plan-plnd_wo_days IS  INITIAL.
+*    zps_woj_plan-tot_plan_day = zps_woj_plan-plnd_ilm_days.
+*  ENDIF.
+*  IF zps_woj_plan-plnd_ilm_days IS INITIAL AND zps_woj_plan-plnd_wo_days IS NOT INITIAL.
+*    zps_woj_plan-tot_plan_day = zps_woj_plan-plnd_wo_days.
+*  ENDIF.
+*
+
+*  Calculate Plan days from zps_well_dates
+
+
+  zps_woj_plan-tot_plan_day = zps_woj_plan-plnd_ilm_days + zps_woj_plan-plnd_wo_days.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9008  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9008 INPUT.
+* Calculate Total cost
+  zps_woj_plan-tot_est_cost = zps_woj_plan-civil_cost
+                          + zps_woj_plan-logis_cost
+                          + zps_woj_plan-well_svc_cost
+                          + zps_woj_plan-cement_cost
+                          + zps_woj_plan-logperf_cost
+                          + zps_woj_plan-stim_cost
+                          + zps_woj_plan-fluid_cost
+                          + zps_woj_plan-cont_cost
+                          + zps_woj_plan-other_cost
+                          + zps_woj_plan-new_tbg_eq_cost.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9012  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9012 INPUT.
+
+
+  ok_code = sy-ucomm.
+  IF OK_code = 'UPLOAD'.
+    PERFORM f_UPLOAD_DOCUMMENT.
+  ELSEIF ok_code = 'DOWNLOAD'.
+    PERFORM f_DOWNLOAD_DOCUMENT.
+
+  ENDIF.
+if GV_operation = 'C' or GV_operation = 'U'.
+  IF gsc_uploaded IS INITIAL.
+    MESSAGE : 'Document Upload Is Mandatory' TYPE 'E'.
+  ENDIF.
+endif.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9011  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9011 INPUT.
+  ok_code = sy-ucomm.
+  IF ok_code = 'BACK' OR ok_code = 'EXIT'  OR ok_code = 'CANCEL'.
+
+    CALL FUNCTION 'POPUP_TO_CONFIRM'
+      EXPORTING
+        titlebar              = 'Confirm Exit'
+        text_question         = 'Unsaved data will be lost. Do you want to continue?'
+        text_button_1         = 'Yes'
+        text_button_2         = 'No'
+        default_button        = '2'
+        display_cancel_button = ' '
+      IMPORTING
+        answer                = lv_answer.
+
+    IF lv_answer = '1'.
+
+      PERFORM clear_cache.
+      LEAVE TO SCREEN 0.
+
+    ELSE.
+      MESSAGE 'Action cancelled.' TYPE 'S'.
+    ENDIF.
+  ENDIF.
+  IF zps_woj_plan-zapprove = 'A'.
+*    IF zps_woj_plan-act_oilgain IS INITIAL OR
+    IF gv_operation = 'U'.
+      IF zps_woj_plan-well_conn IS INITIAL OR
+       zps_woj_plan-well_compldate IS INITIAL.
+        MESSAGE: 'Enter the Required Entry : well Completion , well Compl Date' TYPE 'E'.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  IF zps_woj_plan-post_perf_cnt > 10.
+    MESSAGE 'Perforation Count can be up to 10 only' TYPE 'I'.
+    CLEAR zps_woj_plan-post_perf_cnt.
+  ELSEIF zps_woj_plan-post_perf_cnt < 0.
+    MESSAGE 'Minimum Perforation Count is 0' TYPE 'I'.
+    CLEAR zps_woj_plan-post_perf_cnt.
+  ENDIF.
+
+
+
+  zps_woj_plan-act_tot_days = zps_woj_plan-act_ilm_days + zps_woj_plan-act_woj_days.
+
+
+  IF OK_code = 'PUPLOAD'.
+    PERFORM f_upload_post_document.
+  ELSEIF ok_code = 'PREAD'.
+    PERFORM f_download_post_document.
+  ENDIF.
+
+*  DATA: lt_text TYPE STANDARD TABLE OF string.
+*  PERFORM F_get_Long_text.
+*IF go_editor IS BOUND.
+*
+*
+* CALL METHOD cl_gui_cfw=>flush.
+*
+**  TRY.
+**
+**      CALL METHOD go_editor->get_text_as_stream
+**        IMPORTING
+**          text = lt_text.
+**
+**  CATCH cx_root INTO DATA(lx_error).
+**
+**      MESSAGE lx_error->get_text( ) TYPE 'I'.
+**      EXIT.
+**
+**  ENDTRY.
+*
+*  CONCATENATE LINES OF lt_text
+*         INTO zps_woj_plan-job_detail_summ
+*         SEPARATED BY cl_abap_char_utilities=>newline.
+*
+*ENDIF.
+
+
+  CLEAR : ok_code , sy-ucomm.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  CHECK_EXIT_COMMAND  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE check_exit_command INPUT.
+  CLEAR lv_answer.
+  IF sy-ucomm = 'BACK' OR sy-ucomm = 'EXIT'  OR sy-ucomm = 'CANCEL'.
+
+    CALL FUNCTION 'POPUP_TO_CONFIRM'
+      EXPORTING
+        titlebar              = 'Confirm Exit'
+        text_question         = 'Unsaved data will be lost. Do you want to continue?'
+        text_button_1         = 'Yes'
+        text_button_2         = 'No'
+        default_button        = '2'
+        display_cancel_button = ' '
+      IMPORTING
+        answer                = lv_answer.
+
+    IF lv_answer = '1'.
+
+      PERFORM clear_cache.
+      LEAVE TO SCREEN 0.
+
+    ELSE.
+      MESSAGE 'Action cancelled.' TYPE 'S'.
+    ENDIF.
+
+  ENDIF.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  VALIDATION_TAB6  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE validation_tab6 INPUT.
+* fill dropdown
+  IF sy-ucomm = 'DDL'.
+    IF zps_woj_plan-job_group IS NOT INITIAL.
+*
+      IF zps_woj_plan-job_group <> gv_jobgrp_pre.
+        CLEAR zps_woj_plan-primary_job.
+        CLEAR zps_woj_plan-secondary_job.
+        CLEAR zps_woj_plan-tertiary_job.
+        CLEAR zps_woj_plan-quaternary_job.
+        CLEAR  gt_wojob_filter.
+        CLEAR   gt_jobcode.
+        CLEAR   gs_jobcode.
+        gt_wojob_filter = VALUE #( FOR lS_WOJOB IN gt_wojob
+                     WHERE ( txt70 = zps_woj_plan-job_group )
+                     ( lS_WOJOB ) ).
+*
+        LOOP AT GT_woJOB_filter INTO gs_wojob_filter.
+          gs_jobcode-key = gs_wojob_filter-mstcode.
+          gs_jobcode-text = gs_wojob_filter-code_desc.
+
+          APPEND  gs_jobcode TO  gt_jobcode.
+          CLEAR  gs_jobcode.
+        ENDLOOP.
+
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-PRIMARY_JOB'    gt_jobcode.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-SECONDARY_JOB'  gt_jobcode.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-TERTIARY_JOB'   gt_jobcode.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-QUATERNARY_JOB'  gt_jobcode.
+        gv_jobgrp_pre  = zps_woj_plan-job_group.
+      ENDIF.
+
+
+    ENDIF.
+  ENDIF.
+
+
+  IF zps_woj_plan-act_ilm_days IS  INITIAL AND zps_woj_plan-act_woj_days IS INITIAL.
+
+    IF zps_woj_plan-rig_dep_dt IS NOT INITIAL.
+      SELECT Wellid ,dpr_dt ,rig_mode ,srig_mode
+        FROM zps_dpr_drl
+        INTO TABLE @DATA(LT_dprdrl_mode)
+        WHERE wellid = @zps_woj_plan-wellid.
+
+      IF sy-subrc = 0.
+        IF zps_woj_plan-rig_dep_dt < '20240101'.
+          LOOP AT LT_dprdrl_mode INTO DATA(ls_mode).
+            IF ls_mode-rig_mode = 'X%'.
+              zps_woj_plan-act_ilm_days += 1.
+            ELSEIF ls_mode-rig_mode = 'W%'.
+              zps_woj_plan-act_woj_days += 1.
+            ENDIF.
+          ENDLOOP.
+        ELSE.
+          LOOP AT LT_dprdrl_mode INTO DATA(ls_smode).
+            IF ls_smode-srig_mode = 'R4' .
+              zps_woj_plan-act_ilm_days += 1.
+            ELSEIF ls_smode-srig_mode = 'W%'.
+              zps_woj_plan-act_woj_days += 1.
+            ENDIF.
+          ENDLOOP.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+
+*    find delay days
+    IF zps_woj_plan-tot_plan_day < zps_woj_plan-act_tot_days.
+      zps_woj_plan-delay_days = zps_woj_plan-act_tot_days - zps_woj_plan-tot_plan_day.
+    ENDIF.
+
+  ENDIF.
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9010  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9010 INPUT.
+* Total IML Days
+  zps_woj_plan-tot_ilm_days =
+      zps_woj_plan-plnd_ilm_days +
+      zps_woj_plan-add_ilm_days.
+
+* Total WOJ Days
+  zps_woj_plan-tot_woj_days =
+      zps_woj_plan-plnd_wo_days +
+      zps_woj_plan-add_woj_days.
+
+* Total Planned Days
+  zps_woj_plan-tot_plan_day =
+      zps_woj_plan-plnd_ilm_days +
+      zps_woj_plan-plnd_wo_days.
+
+* Total Revised Days
+  zps_woj_plan-rev_tot_days =
+      zps_woj_plan-add_ilm_days +
+      zps_woj_plan-add_woJ_days.
+
+* Grand Total Days
+  zps_woj_plan-grand_tot_days =
+      zps_woj_plan-tot_ilm_days +
+      zps_woj_plan-tot_woj_days.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  SET_DROPDOWN  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE set_dropdown INPUT.
+* fill dropdown
+  IF sy-ucomm = 'DDL'.
+    IF zps_woj_plan-ACT_job_group IS NOT INITIAL.
+*
+      IF zps_woj_plan-ACT_job_group <> GV_jobgrp_post.
+        CLEAR zps_woj_plan-act_primary_job.
+        CLEAR zps_woj_plan-act_secondry_job.
+        CLEAR zps_woj_plan-act_quinary_job.
+        CLEAR zps_woj_plan-act_quaternary_job.
+        CLEAR zps_woj_plan-act_tertiary_job.
+        CLEAR  gt_wojob_filter.
+        CLEAR   gt_jobcode.
+        CLEAR   gs_jobcode.
+        gt_wojob_filter = VALUE #( FOR lS_WOJOB IN gt_wojob
+                     WHERE ( txt70 = zps_woj_plan-ACT_job_group )
+                     ( lS_WOJOB ) ).
+*
+        LOOP AT GT_woJOB_filter INTO gs_wojob_filter.
+          gs_jobcode-key = gs_wojob_filter-mstcode.
+          gs_jobcode-text = gs_wojob_filter-code_desc.
+
+          APPEND  gs_jobcode TO  gt_jobcode.
+          CLEAR  gs_jobcode.
+        ENDLOOP.
+
+        PERFORM woj_vrm USING 'zps_woj_plan-act_primary_job'    gt_jobcode.
+        PERFORM woj_vrm USING 'zps_woj_plan-act_secondry_job'  gt_jobcode.
+        PERFORM woj_vrm USING 'zps_woj_plan-act_tertiary_job'   gt_jobcode.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-act_quaternary_job'  gt_jobcode.
+        PERFORM woj_vrm USING 'zps_woj_plan-act_quinary_job'  gt_jobcode.
+        GV_jobgrp_post  = zps_woj_plan-ACT_job_group.
+      ENDIF.
+    ENDIF.
+
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  VALID_INPUT_VAL_0150  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*MODULE valid_input_val_0150 INPUT.
+*
+*  IF NOT zpswo_plandays-act_code IS INITIAL.
+*
+**Get UOM if any
+*    SELECT SINGLE base_fctr_uom FROM zpswo_actmast_nd
+*         INTO zpswo_plandays-fctr_uom
+*            WHERE act_code = zpswo_plandays-act_code.
+*
+*    IF sy-subrc EQ 0.
+*
+*      IF zpswo_plandays-fctr_val GT 0.
+*
+** To calculate new norm time of WO activity for WO plan process
+*        CALL FUNCTION 'ZPSWO_CALC_NORM_TIME'
+*          EXPORTING
+*            actcd   = zpswo_plandays-act_code
+*            fct_val = zpswo_plandays-fctr_val
+*          IMPORTING
+*            actval  = zpswo_plandays-tot_days.
+*      ENDIF.
+*
+**Get activity description
+*      IF zpswo_plandays-lact_desc IS INITIAL.       "+003
+*
+*        SELECT SINGLE act_desc FROM zpswo_actmast_n
+*            INTO zpswo_plandays-lact_desc
+*               WHERE act_code = zpswo_plandays-act_code.
+*
+*      ENDIF.                                        "+003
+*
+*    ELSE.
+*
+*      CLEAR : g_tot_days.
+*
+**Get new norm time & activity description
+*      IF zpswo_plandays-lact_desc IS INITIAL.       "+003
+*
+*        SELECT SINGLE tot_days act_desc FROM zpswo_actmast_n
+*            INTO (g_tot_days,zpswo_plandays-lact_desc)
+*               WHERE act_code = zpswo_plandays-act_code.
+**+003 : Start
+*      ELSE.
+*
+*        SELECT SINGLE tot_days FROM zpswo_actmast_n
+*            INTO g_tot_days
+*               WHERE act_code = zpswo_plandays-act_code.
+*      ENDIF.
+**+003 : End
+*
+*      IF g_tot_days GT 0.
+*
+*        MOVE g_tot_days TO zpswo_plandays-tot_days.
+*
+*      ENDIF.
+*
+*    ENDIF.
+*
+*  ENDIF.
+*
+*  MOVE g_rigid TO zpswo_plandays-rigid.
+*
+*ENDMODULE.
+**&---------------------------------------------------------------------*
+**&      Module  MODIFY_IST_NORM_PLAN  INPUT
+**&---------------------------------------------------------------------*
+**       text
+**----------------------------------------------------------------------*
+*MODULE modify_ist_norm_plan INPUT.
+*  MODIFY ist_norm_plan FROM wa_norm_plan INDEX tc_014_plan-current_line.
+*  MOVE-CORRESPONDING zpswo_plandays TO wa_norm_plan.
+*  IF sy-subrc NE 0.
+*    APPEND wa_norm_plan TO ist_norm_plan.
+*  ELSE.
+*    MODIFY ist_norm_plan FROM wa_norm_plan INDEX tc_014_plan-current_line.
+*  ENDIF.
+*ENDMODULE.
+**&---------------------------------------------------------------------*
+**&      Module  SET_FIELD_VAL_0008  INPUT
+**&---------------------------------------------------------------------*
+**       text
+**----------------------------------------------------------------------*
+*MODULE set_field_val_0008 INPUT.
+* IF zpswo_plandays-cdate  IS INITIAL.
+*    zpswo_plandays-cdate = sy-datum.
+*    zpswo_plandays-cname = sy-uname.
+*
+*    CALL FUNCTION 'OIL_DATE_TO_TIMESTAMP'
+*      EXPORTING
+*        i_date               = sy-datum
+*        i_time               = sy-uzeit
+**       I_TZONE              =
+*      IMPORTING
+*        e_tstamp             = zpswo_plandays-timestamp
+*      EXCEPTIONS
+*        invalid_date_or_time = 1
+*        invalid_time_zone    = 2
+*        OTHERS               = 3.
+*    IF sy-subrc <> 0.
+** MESSAGE ID SY-MSGID TYPE SY-MSGTY NUMBER SY-MSGNO
+**         WITH SY-MSGV1 SY-MSGV2 SY-MSGV3 SY-MSGV4.
+*    ENDIF.
+*
+*  ELSE.
+*    zpswo_plandays-laeda = sy-datum.
+*    zpswo_plandays-aenam = sy-uname.
+*  ENDIF.
+*
+*ENDMODULE.
+**&---------------------------------------------------------------------*
+**&      Module  USER_COMMAND_0150  INPUT
+**&---------------------------------------------------------------------*
+**       text
+**----------------------------------------------------------------------*
+*MODULE user_command_0150 INPUT.
+*CASE ok_code.
+*****add slno to lines.
+*      IF g_flag2 = space AND  g_flag1 = space.
+*        PERFORM increment_no.
+*      ENDIF.
+*******add  lines.g_flag2 used for new record.
+*    WHEN 'ADD'.
+*      PERFORM insert_new_row1.
+********to dele single record.g_flag1 is used for delete row
+*
+*    WHEN 'DELETE'.
+*      PERFORM delete_row1.
+*      CLEAR ok_code.                                     "+002
+*******select rigmove > 30km.
+*    WHEN 'ENT'.
+*      PERFORM rigmove_change.
+*
+*    WHEN 'DELE'.
+*      PERFORM confirm_delete.
+*      IF g_ans = 'J'.
+** ****clear screen.
+*        LOOP AT   ist_norm_plan.
+**          DELETE ist_norm_plan WHERE geo_wellno = zps_woplan-wellid AND
+**            wo_jobno = zps_woplan-wo_jobno.
+*          DELETE ist_norm_plan WHERE geo_wellno = zps_woj_plan-wellid.
+*        ENDLOOP.
+*
+*****delete  all records.
+**        DELETE FROM  zpswo_plandays WHERE
+**        geo_wellno = zps_woplan-wellid AND
+**         wo_jobno = zps_woplan-wo_jobno.
+*        DELETE FROM  zpswo_plandays WHERE
+*        geo_wellno = zps_woj_plan-wellid.
+*        IF sy-subrc = '0'.
+*          MESSAGE s179(zps) WITH zpswo_plandays-geo_wellno
+*           zpswo_plandays-wo_jobno.
+*        ENDIF.
+*      ENDIF.
+*      .
+*    WHEN 'SAVE'.
+*      CLEAR ok_code.
+******create record.
+*      IF old_ok_code = 'CHAN'.
+*        IF g_flag2 = space AND  g_flag1 = space.
+*          PERFORM insert_plandays_0150.
+**          CLEAR g_flag3.
+*        ENDIF.
+*
+********when insert new record
+*        IF g_flag1 = space AND  g_flag2 <> space.
+*          PERFORM modify_plandays.
+*          DELETE FROM  zpswo_plandays WHERE
+*              act_code = space .
+*
+*        ENDIF.
+***********delete records.
+*        IF g_flag1 = 'X'.
+*          PERFORM delete_single_plandays.
+*        ENDIF.
+*
+*      ENDIF.
+*
+*  ENDCASE.
+*
+*ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  SAVE_RIG_ENTRIES  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE save_rig_entries INPUT.
+  CASE sy-ucomm.
+    WHEN 'RIGSAVE'.
+      zps_woj_plan-rig_save_date = sy-datum.
+    WHEN 'RIGADDSAVE'.
+      zps_woj_plan-rig_addsave_date = sy-datum.
+    WHEN 'RIG_UPL'.
+      PERFORM f_upload_rigdocument.
+    WHEN 'RIGDOWNLOAD'.
+      PERFORM F_download_rigdocument.
+  ENDCASE.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9004  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9004 INPUT.
+  IF gsc_c_mode IS NOT INITIAL.
+*    gsc_production_postmode = gsc_production_mode.
+    zps_woj_plan-post_prod_mode = zps_woj_plan-curr_prod_mode.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Form Display_text
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Display_text .
+  DATA lt_text TYPE STANDARD TABLE OF string.
+
+  APPEND zps_woj_plan-job_detail_summ TO lt_text.
+
+  IF  zps_woj_plan-job_detail_summ IS NOT INITIAL.
+    CALL METHOD go_editor->set_text_as_stream
+      EXPORTING
+        text = lt_text.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Module  F_LONG_TEXT_PBO  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Module  F_LONG_TEXT_PAI  INPUT
+*&---------------------------------------------------------------------*
+MODULE f_long_text_pai INPUT.
+
+  DATA: lv_text_in    TYPE string,
+        lv_is_display TYPE abap_bool.
+
+  IF go_editor IS NOT BOUND.
+    RETURN.
+  ENDIF.
+
+  " Operation C / R / D: editor read-only, nothing to read back
+  PERFORM f_is_display_mode CHANGING lv_is_display.
+  IF lv_is_display = abap_true.
+    RETURN.
+  ENDIF.
+
+  " Do not read editor when user is leaving the screen
+  IF sy-ucomm = 'BACK' OR sy-ucomm = 'EXIT' OR sy-ucomm = 'CANC'.
+    RETURN.
+  ENDIF.
+
+  CLEAR lv_text_in.
+
+  go_editor->get_textstream(
+    IMPORTING text = lv_text_in
+    EXCEPTIONS
+      error_cntl_call_method = 1
+      not_supported_by_gui   = 2
+      OTHERS                 = 3 ).
+  IF sy-subrc <> 0.
+    RETURN.
+  ENDIF.
+
+  " Mandatory: get_textstream is asynchronous, flush brings the value back
+  cl_gui_cfw=>flush( EXCEPTIONS OTHERS = 1 ).
+  IF sy-subrc <> 0.
+    RETURN.
+  ENDIF.
+
+  zps_woj_plan-job_detail_summ = lv_text_in.
+  gv_text_shown                = zps_woj_plan-job_detail_summ.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  F_LONG_TEXT_PBO  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Module  VALIDATE_GSC  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE validate_gsc INPUT.
+  DATA: lv_vname TYPE char10,
+        lv_vidx  TYPE n LENGTH 1,
+        lv_found TYPE abap_bool.
+  FIELD-SYMBOLS <lfs_gsc> TYPE any.
+
+  " Master has ~566 entries only, so one read per PAI is fine
+  SELECT DISTINCT reszn
+    FROM oiu_pr_wc
+    INTO TABLE @DATA(lt_master).
+
+  DO 8 TIMES.
+    lv_vidx  = sy-index.
+    lv_vname = |GSC{ lv_vidx }|.
+    ASSIGN (lv_vname) TO <lfs_gsc>.
+    CHECK sy-subrc = 0.
+    CHECK <lfs_gsc> IS NOT INITIAL.          " Blank field is allowed
+
+    lv_found = abap_false.
+
+    LOOP AT lt_master INTO DATA(ls_master).
+      IF to_upper( condense( ls_master-reszn ) ) = to_upper( condense( <lfs_gsc> ) ).
+        <lfs_gsc> = ls_master-reszn.       " Keep master's exact value
+        lv_found  = abap_true.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+
+    IF lv_found = abap_false.
+*      MESSAGE |Invalid Post Reservoir Zone '{ <lfs_gsc> }' in field  { lv_vname+3(1) } for field zone| TYPE 'E'.
+      MESSAGE |Invalid value '{ <lfs_gsc> }' entered for Post Reservoir Zone In field No: { lv_vname+3(1) }.| TYPE 'W'.
+    ENDIF.
+  ENDDO.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  BUILD_POST_ZONE  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE build_post_zone INPUT.
+  DATA: lv_zone  TYPE string,
+        lv_bn    TYPE n LENGTH 1,
+        lv_bname TYPE char10.
+  FIELD-SYMBOLS <lfs_val> TYPE any.
+
+  CLEAR lv_zone.
+
+  DO 8 TIMES.
+    lv_bn    = sy-index.
+    lv_bname = |GSC{ lv_bn }|.
+    ASSIGN (lv_bname) TO <lfs_val>.
+    CHECK sy-subrc = 0.
+    CHECK <lfs_val> IS NOT INITIAL.          " Skip blank fields (gaps allowed)
+
+    IF lv_zone IS INITIAL.
+      lv_zone = <lfs_val>.
+    ELSE.
+      lv_zone = lv_zone && gc_zone_sep && <lfs_val>.
+    ENDIF.
+  ENDDO.
+
+  " Update only if user filled at least one field
+  IF lv_zone IS NOT INITIAL.
+    zps_woj_plan-post_res_sub_layer = lv_zone.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  F4_GSC  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE f4_gsc INPUT.
+  DATA: lv_fname   TYPE dynfnam,
+        lt_return1 TYPE STANDARD TABLE OF ddshretval,
+        lt_dynp1   TYPE STANDARD TABLE OF dynpread.
+
+  CLEAR: lt_return1, lt_dynp1.
+
+  " Field on which the cursor is placed
+  GET CURSOR FIELD lv_fname.
+
+  SELECT DISTINCT reszn
+    FROM oiu_pr_wc
+    WHERE reszn <> @space
+    ORDER BY reszn
+    INTO TABLE @DATA(lt_zone).
+
+  CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+    EXPORTING
+      retfield        = 'reszn'
+      dynpprog        = sy-repid
+      dynpnr          = sy-dynnr
+      dynprofield     = lv_fname
+      value_org       = 'S'
+    TABLES
+      value_tab       = lt_zone
+      return_tab      = lt_return1
+    EXCEPTIONS
+      parameter_error = 1
+      no_values_found = 2
+      OTHERS          = 3.
+
+  IF sy-subrc = 0.
+    " Explicitly push selected value back to the screen field
+    READ TABLE lt_return1 INTO DATA(ls_return) INDEX 1.
+    IF sy-subrc = 0.
+      APPEND VALUE #( fieldname  = lv_fname
+                      fieldvalue = ls_return-fieldval ) TO lt_dynp1.
+
+      CALL FUNCTION 'DYNP_VALUES_UPDATE'
+        EXPORTING
+          dyname     = sy-repid
+          dynumb     = sy-dynnr
+        TABLES
+          dynpfields = lt_dynp1
+        EXCEPTIONS
+          OTHERS     = 1.
+    ENDIF.
+  ELSE.
+    MESSAGE 'No Post Reservoir Zone values found' TYPE 'S' DISPLAY LIKE 'E'.
+  ENDIF.
+ENDMODULE.

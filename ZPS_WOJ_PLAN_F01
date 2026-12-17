@@ -1,0 +1,2703 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_WOJ_PLAN_F01.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Form Authorization_check
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Authorization_check .
+
+  CALL FUNCTION 'AUTHORITY_CHECK_TCODE'
+    EXPORTING
+      tcode  = gv_tcode
+    EXCEPTIONS
+      ok     = 1
+      not_ok = 2
+      OTHERS = 3.
+
+  IF sy-subrc <> 1.
+    MESSAGE ID sy-msgid TYPE sy-msgty NUMBER sy-msgno
+            WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form woj_set_dropdowns
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM woj_set_dropdowns .
+
+  CHECK gv_woj_vrm_ready = abap_false.
+  gv_woj_vrm_ready = abap_true.
+
+  PERFORM woj_build_master_tables.
+  " Job fields  -> zps_woj_plan ke fields pe listbox
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-WOJ_OBJECTIVE' gt_woj_job_vrm.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-PREV_WO_OBJ'   gt_woj_job_vrm.
+
+*****  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-WOJ_PRIORITY'  gt_woj_prio_vrm.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-COMPL_TYPE'    gt_woj_compl_vrm.
+****  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-REQ_RIG_CAP' GT_rig_req_cap.
+*  -> handle logic for last added item
+*  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-COMPL_DETAIL'  gt_woj_cdtl_vrm.
+  " Production mode  (Current + Post)  ->  now water inject will be display instead of WI
+*  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-CURR_PROD_MODE' gt_woj_pmode_vrm.
+*  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-POST_PROD_MODE' gt_woj_pmode_vrm.
+*  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-SICK_WELL_CAT'  gt_category.
+*  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-Last_FLUID_TYPE' gt_fluid_type.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-JOB_GROUP'  GT_allJOBS.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-ACT_JOB_GROUP'  GT_allJOBS.
+
+
+  " Rig type  -> well location (L = Onland, O = Offshore) pe depend karta hai
+  IF zps_woj_plan-geo_wellno IS NOT INITIAL.
+    SELECT SINGLE location FROM zps_wellmast
+      WHERE geo_wellno = @zps_woj_plan-geo_wellno
+      INTO @DATA(lv_location).
+    IF sy-subrc = 0.
+      IF lv_location = 'L'.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-REQ_RIG_TYPE' gt_woj_rig_on.
+      ELSEIF lv_location = 'O'.
+        PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-REQ_RIG_TYPE' gt_woj_rig_off.
+      ENDIF.
+    ENDIF.
+
+*    PERFORM code_to_desc.
+
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form woj_build_master_tables
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM woj_build_master_tables .
+
+  " ---- 1. Job fields (WOJ Objective  Prev)
+  SELECT mstcode AS key  , code_desc AS text
+    FROM zpswomst
+    WHERE mstgrp = 'WOJOB'
+    INTO CORRESPONDING FIELDS OF TABLE @gt_woj_job_vrm.
+
+  LOOP AT gt_woj_job_vrm ASSIGNING FIELD-SYMBOL(<ls_job>).
+    IF <ls_job>-text CP 'WO -*'.
+      REPLACE FIRST OCCURRENCE OF 'WO - ' IN <ls_job>-text WITH ''.
+    ENDIF.
+    TRANSLATE <ls_job>-key  TO UPPER CASE.
+    TRANSLATE <ls_job>-text TO UPPER CASE.
+    CONDENSE: <ls_job>-key, <ls_job>-text.
+  ENDLOOP.
+
+*  " ---- 2. Priority (static)
+*  gt_woj_prio_vrm = VALUE #(
+*    ( key = 'VERY HIGH' text = 'Very High' )
+*    ( key = 'HIGH'      text = 'High'      )
+*    ( key = 'MEDIUM'    text = 'Medium'    )
+*    ( key = 'LOW'       text = 'Low'       ) ).
+
+  " ---- 3. Completion type (ZPSWOMST / COMPLETION)
+  SELECT mstcode AS key, code_desc AS text
+    FROM zpswomst
+    WHERE mstgrp = 'COMPLETION'
+    INTO CORRESPONDING FIELDS OF TABLE @gt_woj_compl_vrm.
+
+*    add extra line in well completion
+  gt_woj_compl_vrm = VALUE #(
+      BASE gt_woj_compl_vrm
+      ( key  = 'DBNT'
+        text = 'Drilled But Not Tested' )
+  ).
+
+
+
+*  " ---- 4. Completion detail (static)
+*  gt_woj_cdtl_vrm = VALUE #(
+*    ( key = 'SSWP' text = 'Single String with Packer'                               )
+*    ( key = 'SSNP' text = 'Single String without Packer (Natural Flow/Open)'        )
+*    ( key = 'SSWOP'  text = 'Single string without packer'                          )
+*    ( key = 'DSLS' text = 'Dual String (Long String Only)'                          )
+*    ( key = 'DSSS' text = 'Dual String (Short String Only)'                         )
+*    ( key = 'DSBA' text = 'Dual String (Both Strings Active)'                       )
+*    ( key = 'COMM' text = 'Commingled Production (Multiple Zones into One String)'  )
+*    ( key = 'SELP' text = 'Selective Production (Via Sliding Side Door/SSD)'        )
+*    ( key = 'SRP'  text = 'Artificial Lift: SRP (Sucker Rod Pump)'                  )
+*    ( key = 'GLV'  text = 'Artificial Lift: Gas Lift (GLV/Mandrels)'                )
+*    ( key = 'ESP'  text = 'Artificial Lift: ESP (Electric Submersible Pump)'        )
+*    ( key = 'PCP'  text = 'Artificial Lift: PCP (Progressive Cavity Pump)'          )
+*    ( key = 'PLGB' text = 'Plugged Back (Lower Zone Isolated by Cement/Bridge Plug)')
+*    ( key = 'TLC'  text = 'Tubing-less Completion (Production Through Casing)'      )
+*    ( key = 'TLCP' text = 'Tubing less completion ( pending initial testing )'     ) ).
+
+  " ---- 5. Rig type
+  gt_woj_rig_on  = VALUE #( ( key = 'ROTARY' text = 'Rotary'     )
+                            ( key = 'NONROT' text = 'Non-Rotary' ) ).
+  gt_woj_rig_off = VALUE #( ( key = 'DEEP'    text = 'Deep Water'    )
+                            ( key = 'SHALLOW' text = 'Shallow Water' ) ).
+
+  " ---- 6. Production mode  ( WI -> Water injection )   <<< tumhara main issue
+  SELECT prd_mth_cd AS key, prd_mth_de AS text
+    FROM oiu_pr_pmcd_tx
+    WHERE spras = @sy-langu
+    INTO CORRESPONDING FIELDS OF TABLE @gt_woj_pmode_vrm.
+
+  " ---- 7. Well type / well profile (domain ZWELLTYPE)
+  CALL FUNCTION 'DD_DOMVALUES_GET'
+    EXPORTING
+      domname        = 'ZWELLTYPE'
+      text           = 'X'
+      langu          = sy-langu
+    TABLES
+      dd07v_tab      = gt_woj_wtype
+    EXCEPTIONS
+      wrong_textflag = 1
+      OTHERS         = 2.
+
+**  well category
+*  IF gt_category IS INITIAL.
+*    gt_category = VALUE vrm_values(
+*      ( key = 'Vintage Revenue'      text = 'Vintage Revenue' )
+*      ( key = 'FWFS-Revenue'         text = 'FWFS-Revenue' )
+*      ( key = 'New Well- Revenue'    text = 'New Well- Revenue' )
+*      ( key = 'Utility Non-Revenue'  text = 'Utility Non-Revenue' )
+*      ( key = 'abndinment'           text = 'abndinment' )
+*      ( key = 'Non-revenue'          text = 'Non-revenue' ) ).
+*  ENDIF.
+**  set dropdown on job group .
+** Set drop down for Last Fluid Type
+*  gt_fluid_type = VALUE #(
+*    ( key = 'NaCl'   text = 'NaCl'   )
+*    ( key = 'KCl'    text = 'KCl'    )
+*    ( key = 'CaCl2'  text = 'CaCl2'  )
+*    ( key = 'NaBr'   text = 'NaBr'   )
+*    ( key = 'CHkO2'  text = 'CHkO2'  )
+*    ( key = 'CaBr2'  text = 'CaBr2'  )
+*    ( key = 'CHCsO2' text = 'CHCsO2' )
+*    ( key = 'ZnBr2'  text = 'ZnBr2'  )
+*    ( key = 'MUD'    text = 'Mud'    )
+*    ( key = 'OTHER'  text = 'Other'  )
+*  ).
+*
+** create a dropdown for rig required capaciy
+*  gt_rig_req_cap = VALUE #(
+*  ( key = '30 MT'   text = '30 MT'   )
+*  ( key = '50 MT'   text = '50 MT'    )
+*  ( key = '100 MT'  text = '100 MT'  )
+*  ( key = '150 MT'  text = '150 MT'   )
+*  ( key = '250 MT'  text = '200 MT'  )
+*  ( key = '>250 MT' text = '>250 MT'  )
+*).
+*
+
+*Fill IT table for JOB GROUP
+  SELECT  mstgrp
+          mstcode
+          code_desc
+          txt70
+   FROM zpswomst
+   INTO TABLE gt_wojob
+   WHERE mstgrp = 'WOJINDENT'. "change it completion to WOINDENT
+
+*  DATA lv_text TYPE char35.
+  IF sy-subrc = 0.
+* GT_allJObs store all the Job Group
+    REFRESH GT_allJOBS.
+    DATA(lt_WOJOB) = gt_wojob.
+    SORT lt_wojob BY txt70.
+    DELETE ADJACENT DUPLICATES FROM lt_wojob COMPARING txt70.
+    LOOP AT lt_wojob INTO DATA(ls_wojob).
+      CLEAR  Gs_allJOBS.
+      Gs_allJOBS-key  = ls_wojob-txt70.
+      Gs_allJOBS-text = ls_wojob-txt70.
+
+      TRANSLATE Gs_allJOBS-key  TO UPPER CASE. CONDENSE Gs_allJOBS-key.
+      TRANSLATE Gs_allJOBS-text TO UPPER CASE. CONDENSE Gs_allJOBS-text.
+      APPEND Gs_allJOBS TO GT_allJOBS.
+    ENDLOOP.
+
+
+  ENDIF.
+
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form woj_vrm
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*&      --> P_
+*&      --> GT_WOJ_JOB_VRM
+*&---------------------------------------------------------------------*
+
+*&---------------------------------------------------------------------*
+*& Form woj_vrm   (VRM_SET_VALUES wrapper)
+*&---------------------------------------------------------------------*
+FORM woj_vrm USING iv_id     TYPE vrm_id
+                   it_values TYPE vrm_values.
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      id     = iv_id
+      values = it_values.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form woj_code_to_desc
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM woj_code_to_desc .
+  PERFORM woj_build_master_tables.
+
+  CLEAR: gsc_woj_prod_status, gsc_woj_curr_res, gsc_woj_post_res, gsc_woj_well_type.
+
+  " Production status  (PD -> Producing etc.)
+  IF zps_woj_plan-pres_prod_stat IS NOT INITIAL.
+    SELECT SINGLE status_de
+      FROM oiu_pr_wc_sts_tx
+      WHERE spras     = @sy-langu
+        AND status_cd = @zps_woj_plan-pres_prod_stat
+      INTO @gsc_woj_prod_status.
+    IF sy-subrc <> 0.
+      gsc_woj_prod_status = zps_woj_plan-pres_prod_stat.   " fallback: code hi dikha do
+    ENDIF.
+  ENDIF.
+
+  " Reservoir layers
+  PERFORM woj_res_code_to_desc USING zps_woj_plan-curr_res_layer CHANGING gsc_woj_curr_res.
+  PERFORM woj_res_code_to_desc USING zps_woj_plan-post_res_layer CHANGING gsc_woj_post_res.
+
+  " Well profile (domain ZWELLTYPE)
+  IF zps_woj_plan-well_profile IS NOT INITIAL.
+    READ TABLE gt_woj_wtype INTO DATA(ls_wtype)
+         WITH KEY domvalue_l = zps_woj_plan-well_profile.
+    IF sy-subrc = 0.
+      gsc_woj_well_type = ls_wtype-ddtext.
+    ELSE.
+      gsc_woj_well_type = zps_woj_plan-well_profile.
+    ENDIF.
+  ENDIF.
+
+
+
+  "----------------------------------------------------------------------
+  "  1. Job dropdowns:  Primary / Secondary / Tertiary /
+  "     Quartinary Job Plan
+  "----------------------------------------------------------------------
+
+*  SELECT  mstgrp
+*          mstcode
+*          code_desc
+*          txt70
+*   FROM zpswomst
+*   INTO TABLE gt_wojob
+*   WHERE mstgrp = 'WOJINDENT'.
+*
+**  DATA lv_text TYPE char35.
+*  IF sy-subrc = 0.
+*    REFRESH Gt_ALLJOBS.
+*    LOOP AT gt_wojob INTO gs_wojob.
+*      CLEAR gs_alljobs.
+*      gs_alljobs-key  = Gs_WOJOB-mstcode.
+*      gs_alljobs-text = Gs_WOJOB-code_desc.
+*
+*      "  Strip 'WO - ' prefix for cleaner display text
+**      IF ls_value-text CP 'WO -*'.
+**        REPLACE FIRST OCCURRENCE OF 'WO - ' IN ls_value-text WITH ''.
+**      ENDIF.
+*
+*      TRANSLATE gs_alljobs-key  TO UPPER CASE. CONDENSE gs_alljobs-key.
+*      TRANSLATE gs_alljobs-text TO UPPER CASE. CONDENSE gs_alljobs-text.
+*      APPEND gs_alljobs TO gt_alljobs.
+*    ENDLOOP.
+*
+*    DATA(lt_job_fields) = VALUE vrm_ids(
+*      ( 'GSC_PRIMARY_JOB'    )
+*      ( 'GSC_SECONDARY_JOB'  )
+*      ( 'GSC_TERTIARY_JOB'   )
+*      ( 'GSC_TENT_JOB_PLAN'  )
+*    ).
+*    LOOP AT lt_job_fields INTO DATA(lv_job_fields).
+*      CALL FUNCTION 'VRM_SET_VALUES'
+*        EXPORTING
+*          id     = lv_job_fields
+*          values = gt_alljobs.
+*    ENDLOOP.
+*
+*    REFRESH gt_alljobs.
+*    LOOP AT gt_wojob INTO gs_wojob.
+*      CLEAR gs_alljobs.
+*      gs_alljobs-key  = Gs_WOJOB-mstcode.
+*      gs_alljobs-text = Gs_WOJOB-txt70.
+*
+*      "  Strip 'WO - ' prefix for cleaner display text
+**      IF ls_value-text CP 'WO -*'.
+**        REPLACE FIRST OCCURRENCE OF 'WO - ' IN ls_value-text WITH ''.
+**      ENDIF.
+*
+*      TRANSLATE gs_alljobs-key  TO UPPER CASE. CONDENSE gs_alljobs-key.
+*      TRANSLATE gs_alljobs-text TO UPPER CASE. CONDENSE gs_alljobs-text.
+*      APPEND gs_alljobs TO gt_alljobs.
+*    ENDLOOP.
+*
+*    CALL FUNCTION 'VRM_SET_VALUES'
+*      EXPORTING
+*        id     = 'ZPS_WELL_INDENT-JOB_GROUP'
+*        values = gt_alljobs.
+
+*  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form woj_res_code_to_desc
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*&      --> ZPS_WOJ_PLAN_CURR_RES_LAYER
+*&      <-- GSC_WOJ_CURR_RES
+*&---------------------------------------------------------------------*
+FORM woj_res_code_to_desc USING    iv_resrv TYPE char25
+                          CHANGING cv_text  TYPE oiu_pr_resrv-res_name.
+  CLEAR cv_text.
+  CHECK iv_resrv IS NOT INITIAL.
+
+  SELECT SINGLE res_name, shtxt
+    FROM oiu_pr_resrv
+    WHERE resrv = @iv_resrv
+    INTO @DATA(ls_res).
+
+  IF sy-subrc = 0.
+    cv_text = COND #( WHEN ls_res-res_name IS NOT INITIAL
+                      THEN ls_res-res_name
+                      ELSE ls_res-shtxt ).
+  ELSE.
+    cv_text = iv_resrv.
+  ENDIF.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*& OPTIONAL - DESC -> CODE  (sirf tab chahiye jab screen pe user TEXT type kare)
+*& Listbox bound to zps_woj_plan-<field> ho to zarurat NAHI hai,
+*& kyunki listbox khud KEY (WI) ko table field me daalta hai.
+*&---------------------------------------------------------------------*
+FORM woj_desc_to_code USING    iv_desc TYPE clike
+                      CHANGING cv_code TYPE clike.
+
+  " Production mode  : Water injection -> WI
+  READ TABLE gt_woj_pmode_vrm INTO DATA(ls_pm) WITH KEY text = iv_desc.
+  IF sy-subrc = 0.
+    cv_code = ls_pm-key.
+  ENDIF.
+ENDFORM.
+
+FORM woj_res_desc_to_code USING    iv_desc  TYPE oiu_pr_resrv-res_name
+                          CHANGING cv_resrv TYPE oiu_pr_resrv-resrv.
+  CHECK iv_desc IS NOT INITIAL.
+  SELECT SINGLE resrv
+    FROM oiu_pr_resrv
+    WHERE res_name = @iv_desc OR shtxt = @iv_desc
+    INTO @cv_resrv.
+  IF sy-subrc <> 0.
+    MESSAGE |Reservoir { iv_desc } exist nahi karta| TYPE 'I'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_Detail_ACtion_plan
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_Detail_ACtion_plan .
+* Fetch Rig Data
+
+  SELECT wellid , act ,  rb_date , wc_date , rel_date , P_rb , P_wo
+    FROM zps_well_dates
+    INTO TABLE @DATA(lt_welldates)
+    WHERE geo_wellno = @zps_woj_plan-geo_wellno.
+
+  IF sy-subrc = 0.
+*      get details of Last_rig_name and deployment no.
+    SORT lt_welldates BY wc_date DESCENDING rel_date DESCENDING.
+    READ TABLE lt_welldates INTO DATA(ls_welldates) INDEX 1.
+    IF sy-subrc = 0.
+      zps_woj_plan-last_rigdate = ls_welldates-rb_date.
+      zps_woj_plan-last_rigrelease = ls_welldates-rel_date.
+      zps_woj_plan-plnd_ilm_days = ls_wellDates-p_rb.
+      zps_woj_plan-plnd_wo_days = ls_welldates-p_wo.
+    ENDIF.
+
+    SELECT SINGLE rigid ,  wellid , mud_wt , mudtydesc
+      FROM zps_dpr_drl
+      INTO @DATA(ls_dprdrl)
+      WHERE wellid = @ls_welldates-wellid AND ( dpr_dt = @ls_welldates-wc_date OR dpr_dt = @ls_welldates-rel_date ).
+
+    IF sy-subrc = 0.
+      zps_woj_plan-last_rigname = ls_dprdrl-rigid.
+*      Actual ILM Days
+
+    ENDIF.
+  ENDIF.
+
+* Fetch last fluid used
+  SELECT SINGLE wellid
+    FROM zps_geowell
+    WHERE geo_wellno = @zps_woj_plan-geo_wellno
+    INTO @DATA(lv_wellid).
+
+  IF sy-subrc = 0.
+
+    SELECT wellid, dpr_dt, mud_wt, mudtydesc
+      FROM zps_dpr_drl
+      INTO TABLE @DATA(lt_dpr_drl)
+      WHERE wellid = @lv_wellid.
+
+  ELSE.
+
+    SELECT wellid, dpr_dt, mud_wt, mudtydesc
+      FROM zps_dpr_drl
+      INTO TABLE @lt_dpr_drl
+      WHERE wellid = @zps_woj_plan-wellid.
+
+  ENDIF.
+
+  IF lt_dpr_drl IS NOT INITIAL.
+
+    SORT lt_dpr_drl BY dpr_dt DESCENDING.
+
+    READ TABLE lt_dpr_drl INTO DATA(ls_dprdrl_n) INDEX 1.
+    IF sy-subrc = 0.
+      zps_woj_plan-last_fluid_used = ls_dprdrl_n-mudtydesc.
+      zps_woj_plan-last_fluid_wgt = ls_dprdrl_n-mud_wt.
+    ENDIF.
+
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form CODE_TO_DESC
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM code_to_desc .
+*well type curr prod mode  / post prod mode
+
+  READ TABLE gt_woj_wtype INTO DATA(ls_woj_wtype) WITH KEY domvalue_l = zps_woj_plan-well_profile.
+  IF sy-subrc = 0.
+*  zps_woj_plan-well_profile = ls_woj_wtype-ddtext.
+    gsc_well_type =  ls_woj_wtype-ddtext.
+  ENDIF.
+
+
+  READ TABLE gt_woj_pmode_vrm INTO DATA(ls_woj_cmode) WITH KEY key = zps_woj_plan-curr_prod_mode.
+  IF sy-subrc = 0.
+** zps_woj_plan-curr_prod_mode = ls_woj_cmode-text.
+    gsc_production_mode = ls_woj_cmode-text.
+
+  ENDIF.
+
+  READ TABLE gt_woj_pmode_vrm INTO DATA(ls_woj_pmode) WITH KEY key = zps_woj_plan-post_prod_mode.
+  IF sy-subrc = 0.
+    gsc_production_postmode = ls_woj_pmode-text.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_UPLOAD_DOCUMMENT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_UPLOAD_DOCUMMENT .
+* BROWSE AND UPLOAD DOCUMENT
+  DATA: lt_files TYPE filetable,
+        lv_rc    TYPE i,
+        lt_bin   TYPE STANDARD TABLE OF x255.
+
+  TYPES: BEGIN OF ty_doc_payload,
+           file_name    TYPE string,
+           mime_type    TYPE string,
+           file_size    TYPE i,
+           file_content TYPE string,   " Base64 encoded content
+           upload_date  TYPE string,
+           upload_time  TYPE string,
+         END OF ty_doc_payload.
+*         lv_base64  type string.
+  DATA : lv_xstring     TYPE xstring,
+         lv_base64      TYPE string,
+         lv_json        TYPE string,
+         lv_filename    TYPE string,
+         lv_extension   TYPE string,
+         lv_filelength  TYPE i,
+         lt_bin_data    TYPE solix_tab,
+         ls_payload     TYPE ty_doc_payload,
+         lv_response    TYPE string,
+         lv_status_code TYPE i,
+         lv_reason      TYPE string,
+         lv_rev         TYPE string,
+         lv_ext_rev     TYPE string.
+
+  cl_gui_frontend_services=>file_open_dialog(
+    CHANGING file_table = lt_files
+             rc         = lv_rc
+    EXCEPTIONS OTHERS = 1 ).
+
+  CHECK lines( lt_files ) > 0.
+  gv_filename = lt_files[ 1 ]-filename.
+
+  cl_gui_frontend_services=>gui_upload(
+    EXPORTING filename   = gv_filename
+              filetype   = 'BIN'
+    IMPORTING filelength = gv_filelen
+    CHANGING  data_tab   = lt_bin ).
+
+  CALL FUNCTION 'SCMS_BINARY_TO_XSTRING'
+    EXPORTING
+      input_length = gv_filelen
+    IMPORTING
+      buffer       = gv_xstring
+    TABLES
+      binary_tab   = lt_bin.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'XSTRING conversion failed' TYPE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- STEP 3: XSTRING encode into base64--------------------
+  lv_base64 = cl_http_utility=>encode_x_base64( gv_xstring ).
+  lv_rev     = reverse( gv_filename ).
+
+  TRY.
+      lv_ext_rev = substring_before( val = lv_rev sub = '.' ).   " "xtpp" milega (reversed)
+    CATCH cx_sy_strg_par_val.
+      lv_ext_rev = ''.
+  ENDTRY.
+
+  lv_extension = to_upper( reverse( lv_ext_rev ) ).
+*-------------------- STEP 4: MIME type  determine by extension --------------------
+*  lv_extension = to_upper( substring_after( val = lv_rev  sub = '.' ) ).
+
+  DATA(lv_mime_type) = SWITCH string( lv_extension
+                          WHEN 'PDF'  THEN 'application/pdf'
+                          WHEN 'JPG'  THEN 'image/jpeg'
+                          WHEN 'JPEG' THEN 'image/jpeg'
+                          WHEN 'PNG'  THEN 'image/png'
+                          WHEN 'GIF'  THEN 'image/gif'
+                          WHEN 'BMP'  THEN 'image/bmp'
+                          WHEN 'TIF'  THEN 'image/tiff'
+                          WHEN 'TIFF' THEN 'image/tiff'
+                          WHEN 'DOC'  THEN 'application/msword'
+                          WHEN 'DOCX' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                          WHEN 'XLS'  THEN 'application/vnd.ms-excel'
+                          WHEN 'XLSX' THEN 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                          WHEN 'PPT'  THEN 'application/vnd.ms-powerpoint'
+                          WHEN 'PPTX' THEN 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                          WHEN 'TXT'  THEN 'text/plain'
+                          ELSE             'application/octet-stream' ).
+
+  ls_payload-file_name    = gv_filename.
+  ls_payload-mime_type    = lv_mime_type.
+  ls_payload-file_size    = gv_filelen.
+  ls_payload-file_content = lv_base64.
+  ls_payload-upload_date  = sy-datum.
+  ls_payload-upload_time  = sy-uzeit.
+
+* JSON WE GOT
+  lv_json = /ui2/cl_json=>serialize(
+            data        = ls_payload
+            compress    = abap_true
+            pretty_name = /ui2/cl_json=>pretty_mode-camel_case ).
+
+
+  CLEAR gs_indent_store.
+
+  IF lv_mime_type IS NOT INITIAL.
+    gs_indent_store-mime_type = lv_mime_type.
+  ENDIF.
+  IF lv_json IS NOT INITIAL.
+    gs_indent_store-json_content  = lv_json.
+  ENDIF.
+
+*******************check logic
+  IF gv_operation <> 'C'  AND zps_woj_plan-doc_id IS NOT INITIAL.
+    gs_indent_store-doc_id      = zps_woj_plan-doc_id.
+  ELSE.
+*    gs_indent_store-doc_id      = cl_system_uuid=>create_uuid_x16_static( ).
+    IF gv_docid_gen1 IS INITIAL.
+
+      "  Generate next Indent Number only once per Create session
+      SELECT MAX( doc_id )
+        INTO @DATA(gv_docid)
+        FROM zps_indent_store.
+
+
+      gv_docid = COND #( WHEN gv_docid IS INITIAL THEN 1
+                        ELSE gv_docid + 1 ).
+
+      gs_indent_store-doc_id = gv_docid.
+      gv_docid_gen1  = 'X'.
+    ENDIF.
+**********************End logic
+
+
+    gv_current_doc =   gs_indent_store-doc_id .
+    CLEAR zps_woj_plan-doc_id.
+    zps_woj_plan-doc_id = gs_indent_store-doc_id.
+  ENDIF.
+
+
+  gs_indent_store-indent_no = zps_woj_plan-indent_no.
+  gs_indent_store-geo_wellno  = zps_woj_plan-geo_wellno.
+  gs_indent_store-file_name   = gv_filename.
+  gs_indent_store-doc_content = gv_xstring.
+  gs_indent_store-file_size   = gv_filelen.
+  gs_indent_store-status      = 'P'.
+  gs_indent_store-created_by  = sy-uname.
+  gs_indent_store-indent_type = 'WOJPLAN'.
+  gs_indent_store-doc_stage = 'PRE'.
+  GET TIME STAMP FIELD gs_indent_store-created_at.
+
+
+
+  MODIFY zps_indent_store FROM  gs_indent_store.
+
+  IF sy-subrc = 0.
+
+    COMMIT WORK.
+    GSC_Uploaded  = abap_true.
+    MESSAGE 'Pre document uploaded successfully' TYPE 'S'.
+
+  ELSE.
+    ROLLBACK WORK.
+    MESSAGE 'Pre document upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+  ENDIF.
+
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_DOWNLOAD_DOCUMENT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_DOWNLOAD_DOCUMENT .
+
+*  download document
+  DATA: lv_xstring  TYPE xstring,
+        lv_filename TYPE string,
+        lv_fullpath TYPE string,
+        lv_filesize TYPE i,
+        lv_path     TYPE string,
+        lv_action   TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255.
+
+  IF GV_current_doc IS NOT INITIAL.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+    SELECT SINGLE doc_content
+                  file_name
+                  file_size
+    INTO (lv_xstring,
+          lv_filename,
+          lv_filesize)
+    FROM zps_indent_store
+    WHERE doc_id = gv_current_doc.
+
+    IF sy-subrc <> 0.
+      MESSAGE 'No document found Not saved Yet' TYPE 'E' DISPLAY LIKE 'I'.
+
+    ENDIF.
+
+
+  ELSE.
+    IF gv_operation <> 'C'.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+      SELECT SINGLE doc_content
+                     file_name
+                     file_size
+       INTO (lv_xstring,
+             lv_filename,
+             lv_filesize)
+       FROM zps_indent_store
+       WHERE GEO_wellNo = zps_woj_plan-geo_wellno
+         AND indent_no = zps_woj_plan-indent_no
+        AND indent_type = 'WOJPLAN'
+        AND doc_stage = 'PRE'.
+
+      IF sy-subrc <> 0.
+        MESSAGE 'No document found Not saved Yet' TYPE 'I'.
+        RETURN.
+      ENDIF.
+
+    ENDIF.
+  ENDIF.
+*-----------------------------------------------------------------------
+* Convert XSTRING # Binary table
+*-----------------------------------------------------------------------
+  CALL FUNCTION 'SCMS_XSTRING_TO_BINARY'
+    EXPORTING
+      buffer     = lv_xstring
+    TABLES
+      binary_tab = lt_bin
+    EXCEPTIONS
+      failed     = 1
+      OTHERS     = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error converting document' TYPE 'E'.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Let user choose save location
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>file_save_dialog(
+    EXPORTING
+      default_file_name = lv_filename
+    CHANGING
+      filename          = lv_filename
+      path               = lv_path
+      fullpath           = lv_fullpath
+      user_action        = lv_action
+    EXCEPTIONS
+      OTHERS             = 1 ).
+
+  IF lv_action <> cl_gui_frontend_services=>action_ok.
+    MESSAGE 'Download cancelled' TYPE 'I'.
+    RETURN.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Download file
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>gui_download(
+    EXPORTING
+      filename     = lv_fullpath
+      filetype     = 'BIN'
+      bin_filesize = lv_filesize
+    CHANGING
+      data_tab     = lt_bin
+    EXCEPTIONS
+      file_write_error = 1
+      no_batch         = 2
+      gui_refuse_filetransfer = 3
+      invalid_type     = 4
+      OTHERS           = 5 ).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error downloading file' TYPE 'E'.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Open file automatically
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>execute(
+    EXPORTING
+      document = lv_fullpath
+    EXCEPTIONS
+      OTHERS   = 1 ).
+
+  IF sy-subrc = 0.
+    MESSAGE 'Document opened successfully' TYPE 'S'.
+  ELSE.
+    MESSAGE 'Document downloaded but could not be opened' TYPE 'W'.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form CLEAR_CACHE
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM clear_cache .
+* WIRTE CODE FOR CLEAR CASHE
+  " --- Screen work areas (TABLES) ---
+  CLEAR: zps_woj_plan,
+         zps_well_indent,
+         zpscivilindent.
+
+  " --- Fetch guard (zaroori) ---
+  "
+  " data will not come (CHECK indent_no <> gv_woj_prev_indent fail hoga)
+  CLEAR: gv_woj_prev_indent.
+
+  " --- Intermediate casing counter (zaroori) ---
+
+  CLEAR: gv_int_casing_count.
+
+  " --- Display-only description fields ---
+  CLEAR: gsc_woj_prod_status,
+         gsc_woj_curr_res,
+         gsc_woj_post_res,
+         gsc_woj_well_type,
+         gsc_well_type,
+         gsc_production_mode,
+         gsc_production_postmode.
+
+  " --- Upload / document data ---
+  CLEAR: gv_filename,
+         gv_xstring,
+         gv_filelen,
+         gv_current_doc,
+         gs_indent_store,
+         gsc_uploaded,
+         gv_pupload.
+  REFRESH gt_indent_store.
+
+  " --- Screen control ---
+  CLEAR: gv_block_tab,
+         ok_code,
+         gv_post.
+*  gv_subscreen                = '9001'.
+*  g_tc_wojplan-pressed_tab    = c_tc_wojplan-tab1.   " tab 1 pe wapas
+*  g_tc_wojplan-subscreen      = '9001'.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SAVE_WOJPLAN
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM save_wojplan .
+
+  IF zps_woj_plan-geo_wellno IS NOT INITIAL
+    AND zps_woj_plan-indent_no IS NOT INITIAL.
+
+    zps_woj_plan-laeda    = sy-datum.
+    zps_woj_plan-aenam    = sy-uname.
+    zps_woj_plan-zapprove = 'S'.
+
+    UPDATE zps_woj_plan FROM zps_woj_plan.
+
+    IF sy-subrc = 0.
+      COMMIT WORK.
+*       workflow trigger
+*      DATA(lo_wf) = NEW zcl_well_indent_wf( iv_indent_no = zps_well_indent-indent_no ).
+*      lo_wf->raise_created(
+*        EXPORTING
+*          im_indent_no = zps_well_indent-indent_no
+*      ).
+      IF gv_post <> abap_true.
+        PERFORM f_workflow_trigger.
+      ENDIF.
+
+      IF gs_indent_store IS NOT INITIAL.
+        MODIFY zps_indent_store FROM gs_indent_store.
+        IF sy-subrc = 0.
+          COMMIT WORK.
+        ENDIF.
+      ENDIF.
+
+      MESSAGE |Indent No { zps_woj_plan-indent_no } and Well No { zps_woj_plan-geo_wellno } submitted successfully| TYPE 'S'.
+
+*      PERFORM clear_workarea_table.   " clear only on SUCCESS
+      PERFORM clear_cache.
+      LEAVE TO SCREEN 0.              " close screen only on SUCCESS
+
+    ELSE.
+      ROLLBACK WORK.
+      " NO clear - user stays on screen with all their data
+      MESSAGE 'Record not found or Submit failed.' TYPE 'E'.
+    ENDIF.
+
+  ENDIF.
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F_Fill_Approver
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM F_Fill_Approver .
+*zps_well_indent-approver = gsc_approver.
+
+  IF zps_woj_plan-approver(3) <> 'CPS'
+  AND zps_woj_plan-approver(3) <> 'CAB'
+  AND zps_woj_plan-approver     <> 'SAP_AYAN'.
+
+    IF |{ zps_woj_plan-approver }| CO '0123456789'.
+      " Approver is a personnel number — validate company code
+      SELECT SINGLE bukrs
+        FROM pa0001
+        INTO @DATA(lv_bukrs_user)
+        WHERE pernr = @zps_woj_plan-approver.
+
+      IF sy-subrc = 0.
+        IF zps_woj_plan-bukrs <> lv_bukrs_user.
+          MESSAGE 'Approver and Well do not belong to the same company code.' TYPE 'E'.
+        ENDIF.
+      ELSE.
+        " PERNR exists but not found in PA0001 — invalid approver
+        MESSAGE 'Approver personnel number not found in the system.' TYPE 'E'.
+      ENDIF.
+
+    ELSE.
+      " Not a number AND not a known username prefix — reject it
+      MESSAGE 'Invalid approver. Enter a valid personnel number or username.' TYPE 'E'.
+    ENDIF.
+
+  ENDIF.
+
+  " Only reached if all validations above passed
+  CLEAR: zps_woj_plan-approved_remark.
+*  zps_woj_plan-zapprove = 'D'.    " safe default — INSERT_DATA will overwrite to 'S'
+  " SAVE_DRAFT will keep it 'D'
+  " never left blank
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F_approver_auth
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM F_approver_auth .
+  IF zps_woj_plan-approver IS INITIAL.
+  SELECT SINGLE pernr FROM zpsindentmail
+    WHERE process_grp = 'WOJPLAN'
+    AND role_type = 'FINAL_APPR'
+    INTO @DATA(ls_ID_approver).
+
+    IF sy-subrc <> 0.
+      MESSAGE :' final Approval for this indent does not found Maintain in table' TYPE 'E' DISPLAY LIKE 'I'.
+    ENDIF.
+
+    zps_woj_plan-approver = ls_ID_approver.
+
+  ELSE.
+*    SELECT SINGLE pernr FROM zpsindentmail
+*      WHERE pernr = @zps_woj_plan-approver
+*      INTO @DATA(ls_ID).
+
+    SELECT SINGLE pernr FROM zpsindentmail
+      WHERE pernr = @zps_woj_plan-approver
+      AND process_grp = 'WELLINDENT'
+      AND role_type = 'FINAL_APPR'
+      INTO @DATA(ls_ID).
+
+    IF sy-subrc <> 0.
+      MESSAGE : 'This approver does not have authorization to approve indent ' TYPE 'E' DISPLAY LIKE 'I'.
+    ENDIF.
+
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Insert_data
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Insert_data .
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form save_draft
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM save_draft .
+  IF zps_woj_plan-geo_wellno IS NOT INITIAL
+    AND zps_woj_plan-indent_no IS NOT INITIAL
+    AND zps_woj_plan-approver IS NOT INITIAL.
+
+*
+    zps_woj_plan-cname    = sy-uname.
+    zps_woj_plan-cdate    = sy-datum.
+    IF zps_woj_plan-zapprove <> 'A'.
+      zps_woj_plan-zapprove = 'D'.
+    ENDIF.
+
+    MODIFY zps_woj_plan FROM zps_woj_plan.
+
+    IF sy-subrc = 0.
+      COMMIT WORK.
+
+      IF gs_indent_store IS NOT INITIAL.
+        MODIFY zps_indent_store FROM gs_indent_store.
+        IF sy-subrc = 0.
+          COMMIT WORK.
+        ENDIF.
+      ENDIF.
+      MESSAGE |Indent No { zps_woj_plan-indent_no } and Well No { zps_woj_plan-geo_wellno } saved as Draft successfully| TYPE 'S'.
+      PERFORM clear_cache.   " clear only on SUCCESS
+      LEAVE TO SCREEN 0.              " close screen only on SUCCESS
+
+    ELSE.
+      ROLLBACK WORK.
+      " NO clear_workarea_table here - user data stays intact on screen
+      " NO LEAVE TO SCREEN 0 - screen remains open
+      MESSAGE 'Draft saving failed. Please try again.' TYPE 'E'.
+    ENDIF.
+
+  ELSE.
+    MESSAGE : 'Please Enter approve Id and well no and indent no' TYPE 'E'.
+
+
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form insert_wojplan
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM insert_wojplan .
+*  new one
+  IF zps_woj_plan-indent_no IS NOT INITIAL AND zps_woj_plan-geo_wellno IS NOT INITIAL.
+
+    zps_woj_plan-cname    = sy-uname.
+    zps_woj_plan-cdate    = sy-datum.
+    zps_woj_plan-zapprove = 'S'.
+
+    MODIFY zps_woj_plan FROM zps_woj_plan.
+
+    IF sy-subrc = 0.
+      COMMIT WORK.
+      IF gv_post <> abap_true.
+        PERFORM f_workflow_trigger.
+      ENDIF.
+      IF gs_indent_store IS NOT INITIAL.
+        MODIFY zps_indent_store FROM gs_indent_store.
+        IF sy-subrc = 0.
+          COMMIT WORK.
+        ENDIF.
+      ENDIF.
+
+      MESSAGE |Indent No { zps_woj_plan-indent_no } and Well No { zps_woj_plan-geo_wellno } submitted successfully| TYPE 'S'.
+
+      PERFORM clear_cache.   " clear only on SUCCESS
+      LEAVE TO SCREEN 0.              " close screen only on SUCCESS
+
+    ELSE.
+      ROLLBACK WORK.
+      " NO clear here - dropdowns and field values stay intact
+      MESSAGE 'Indent submission failed. Please try again.' TYPE 'E'.
+    ENDIF.
+
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Delete_WOJPLAN_record
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Delete_WOJPLAN_record .
+  IF zps_woj_plan IS NOT INITIAL
+   AND zps_woj_plan-geo_wellno IS NOT INITIAL
+   AND zps_woj_plan-indent_no IS NOT INITIAL.
+
+    DATA: lv_answer TYPE c LENGTH 1,
+          lv_text1  TYPE string.
+
+    lv_text1 = 'Are you sure you want to delete this record?'.
+
+    " Show Confirmation Popup
+    CALL FUNCTION 'POPUP_TO_CONFIRM'
+      EXPORTING
+        titlebar              = 'Confirm Delete'
+        text_question         = lv_text1
+        text_button_1         = 'Yes, Delete'
+        text_button_2         = 'Cancel'
+        default_button        = '2'          " Default = Cancel (safer)
+        display_cancel_button = ' '          " Hide 3rd Cancel button
+      IMPORTING
+        answer                = lv_answer.
+
+    IF lv_answer = '1'.                      " <-- was = 1 (numeric), must be '1' (char)
+
+      zps_woj_plan-deletion = 'X'.
+      MODIFY zps_woj_plan  FROM zps_woj_plan .
+
+      IF sy-subrc = 0.
+        COMMIT WORK AND WAIT.
+
+        MESSAGE |Well No { zps_woj_plan-geo_wellno } and Indent No { zps_woj_plan-indent_no } deleted successfully| TYPE 'S'.
+
+*        PERFORM clear_workarea_table.        " <-- replaces all inline CLEARs, also clears gs_indent_store
+        PERFORM clear_cache.
+        LEAVE TO SCREEN 0.                   " <-- close screen after success
+
+      ELSE.
+        ROLLBACK WORK.
+        " No CLEAR here — user stays on screen with data intact
+        MESSAGE 'Deletion failed. Please try again.' TYPE 'E'.
+      ENDIF.
+
+    ELSE.
+      " User clicked Cancel — just do nothing, no popup needed
+      MESSAGE 'Delete cancelled.' TYPE 'S'.  " <-- STATUS BAR only, no popup interruption
+    ENDIF.
+
+  ELSE.
+    MESSAGE 'Please enter Well No and Indent No.' TYPE 'I'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Module  VALIDATION_TAB2  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE validation_tab2 INPUT.
+  PERFORM validate_perforation USING 'PPERF' zps_woj_plan-post_perf_cnt.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Form f_workflow_trigger
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_workflow_trigger .
+  DATA(lo_wf) = NEW zcl_woj_plan_wf( iv_indent_no = zps_woj_plan-indent_no ).
+  lo_wf->raise_created(
+  EXPORTING
+    im_indent_no = zps_woj_plan-indent_no
+   ).
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_upload_post_document
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_upload_post_document .
+
+  TYPES: BEGIN OF ty_doc_payload,
+           file_name    TYPE string,
+           mime_type    TYPE string,
+           file_size    TYPE i,
+           file_content TYPE string,   " Base64 encoded content
+           upload_date  TYPE string,
+           upload_time  TYPE string,
+         END OF ty_doc_payload.
+
+  DATA: lt_files    TYPE filetable,
+        lv_rc       TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255,
+        lv_filename TYPE string,
+        lv_filelen  TYPE i,
+        lv_xstring  TYPE xstring,
+        lv_base64   TYPE string,
+        lv_json     TYPE string,
+        lv_rev      TYPE string,
+        lv_ext_rev  TYPE string,
+        lv_ext      TYPE string,
+        lv_mime     TYPE string,
+        ls_payload  TYPE ty_doc_payload,
+        ls_store    TYPE zps_indent_store.
+
+*-------------------- Validations --------------------
+  " POST document can be uploaded only in change mode
+  IF gv_operation <> 'U'.
+    MESSAGE 'Post document can be uploaded only in Change mode' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  IF zps_woj_plan-indent_no IS INITIAL.
+    MESSAGE 'Enter indent number first' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Browse and read file --------------------
+  cl_gui_frontend_services=>file_open_dialog(
+    CHANGING  file_table = lt_files
+              rc         = lv_rc
+    EXCEPTIONS OTHERS    = 1 ).
+
+  CHECK sy-subrc = 0 AND lines( lt_files ) > 0.
+  lv_filename = lt_files[ 1 ]-filename.
+
+  cl_gui_frontend_services=>gui_upload(
+    EXPORTING filename   = lv_filename
+              filetype   = 'BIN'
+    IMPORTING filelength = lv_filelen
+    CHANGING  data_tab   = lt_bin
+    EXCEPTIONS OTHERS    = 1 ).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'File upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  CALL FUNCTION 'SCMS_BINARY_TO_XSTRING'
+    EXPORTING
+      input_length = lv_filelen
+    IMPORTING
+      buffer       = lv_xstring
+    TABLES
+      binary_tab   = lt_bin
+    EXCEPTIONS
+      failed       = 1
+      OTHERS       = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'XSTRING conversion failed' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Base64 and MIME type --------------------
+  lv_base64 = cl_http_utility=>encode_x_base64( lv_xstring ).
+
+  " Extension: reverse the name and cut up to the first dot
+  lv_rev = reverse( lv_filename ).
+  TRY.
+      lv_ext_rev = substring_before( val = lv_rev sub = '.' ).
+    CATCH cx_sy_strg_par_val.
+      CLEAR lv_ext_rev.
+  ENDTRY.
+  lv_ext = to_upper( reverse( lv_ext_rev ) ).
+
+  lv_mime = SWITCH string( lv_ext
+              WHEN 'PDF'  THEN 'application/pdf'
+              WHEN 'JPG'  THEN 'image/jpeg'
+              WHEN 'JPEG' THEN 'image/jpeg'
+              WHEN 'PNG'  THEN 'image/png'
+              WHEN 'GIF'  THEN 'image/gif'
+              WHEN 'BMP'  THEN 'image/bmp'
+              WHEN 'TIF'  THEN 'image/tiff'
+              WHEN 'TIFF' THEN 'image/tiff'
+              WHEN 'DOC'  THEN 'application/msword'
+              WHEN 'DOCX' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+              WHEN 'XLS'  THEN 'application/vnd.ms-excel'
+              WHEN 'XLSX' THEN 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+              WHEN 'PPT'  THEN 'application/vnd.ms-powerpoint'
+              WHEN 'PPTX' THEN 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+              WHEN 'TXT'  THEN 'text/plain'
+              ELSE             'application/octet-stream' ).
+
+*-------------------- Build JSON (same format as PRE document) --------------------
+  ls_payload-file_name    = lv_filename.
+  ls_payload-mime_type    = lv_mime.
+  ls_payload-file_size    = lv_filelen.
+  ls_payload-file_content = lv_base64.
+  ls_payload-upload_date  = sy-datum.
+  ls_payload-upload_time  = sy-uzeit.
+
+  lv_json = /ui2/cl_json=>serialize(
+              data        = ls_payload
+              compress    = abap_true
+              pretty_name = /ui2/cl_json=>pretty_mode-camel_case ).
+
+*-------------------- Find existing POST document id --------------------
+  " Reuse the id of the existing POST document so the new file replaces it
+  CLEAR gv_post_doc.
+  SELECT doc_id
+    FROM zps_indent_store
+    WHERE indent_no   = @zps_woj_plan-indent_no
+      AND indent_type = 'WOJPLAN'
+      AND doc_stage   = 'POST'
+    ORDER BY created_at DESCENDING
+    INTO @gv_post_doc
+    UP TO 1 ROWS.
+  ENDSELECT.
+
+  " No POST document yet -> create a new id
+  IF  zps_woj_plan-doc_id3 IS NOT INITIAL.
+    ls_store-doc_id      = zps_woj_plan-doc_id3.
+  ELSE.
+*    gs_indent_store-doc_id      = cl_system_uuid=>create_uuid_x16_static( ).
+    IF gv_docid_gen3 IS INITIAL.
+
+      "  Generate next Indent Number only once per Create session
+      SELECT MAX( doc_id )
+        INTO @DATA(gv_docid3)
+        FROM zps_indent_store.
+
+
+      gv_docid3 = COND #( WHEN gv_docid3 IS INITIAL THEN 1
+                        ELSE gv_docid3 + 1 ).
+
+      ls_store-doc_id = gv_docid3.
+      gv_docid_gen3 = 'X'.
+      zps_woj_plan-doc_id3 = ls_store-doc_id.
+    ENDIF.
+  ENDIF.
+
+*-------------------- Fill local structure (PRE data in globals stays untouched) --------------------
+*  ls_store-doc_id       = gv_post_doc.
+  ls_store-indent_no    = zps_woj_plan-indent_no.
+  ls_store-indent_type  = 'WOJPLAN'.
+  ls_store-doc_stage    = 'POST'.
+  ls_store-geo_wellno   = zps_woj_plan-geo_wellno.
+  ls_store-file_name    = lv_filename.
+  ls_store-file_size    = lv_filelen.
+  ls_store-mime_type    = lv_mime.
+  ls_store-json_content = lv_json.
+  ls_store-doc_content  = lv_xstring.
+  ls_store-status       = 'P'.
+  ls_store-created_by   = sy-uname.
+  GET TIME STAMP FIELD ls_store-created_at.
+
+*-------------------- Save to database --------------------
+  MODIFY zps_indent_store FROM ls_store.
+
+  IF sy-subrc = 0.
+
+    COMMIT WORK.
+    gv_pupload = 'X'.
+    MESSAGE 'Post document uploaded successfully' TYPE 'S'.
+
+  ELSE.
+    ROLLBACK WORK.
+    MESSAGE 'Post document upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_download_post_document
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_download_post_document .
+  DATA: lv_xstring  TYPE xstring,
+        lv_filename TYPE string,
+        lv_fullpath TYPE string,
+        lv_path     TYPE string,
+        lv_filesize TYPE i,
+        lv_action   TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255.
+
+*-------------------- Validations --------------------
+  " A POST document cannot exist in create mode
+  IF gv_operation = 'C'.
+    MESSAGE 'No post document in create mode' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  IF zps_woj_plan-indent_no IS INITIAL.
+    MESSAGE 'Enter indent number first' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Find POST document id --------------------
+  IF gv_post_doc IS INITIAL.
+    SELECT doc_id
+      FROM zps_indent_store
+      WHERE indent_no   = @zps_woj_plan-indent_no
+        AND indent_type = 'WOJPLAN'
+        AND doc_stage   = 'POST'
+      ORDER BY created_at DESCENDING
+      INTO @gv_post_doc
+      UP TO 1 ROWS.
+    ENDSELECT.
+  ENDIF.
+
+  IF gv_post_doc IS INITIAL.
+    MESSAGE 'No post document found' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Read document from database --------------------
+  SELECT SINGLE doc_content, file_name, file_size
+    FROM zps_indent_store
+    WHERE doc_id      = @gv_post_doc
+      AND indent_type = 'WOJPLAN'
+      AND doc_stage   = 'POST'
+    INTO (@lv_xstring, @lv_filename, @lv_filesize).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'No post document found' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- XSTRING to binary --------------------
+  CALL FUNCTION 'SCMS_XSTRING_TO_BINARY'
+    EXPORTING
+      buffer     = lv_xstring
+    TABLES
+      binary_tab = lt_bin
+    EXCEPTIONS
+      failed     = 1
+      OTHERS     = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error converting document' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Ask save location --------------------
+  cl_gui_frontend_services=>file_save_dialog(
+    EXPORTING default_file_name = lv_filename
+    CHANGING  filename          = lv_filename
+              path              = lv_path
+              fullpath          = lv_fullpath
+              user_action       = lv_action
+    EXCEPTIONS OTHERS           = 1 ).
+
+  IF lv_action <> cl_gui_frontend_services=>action_ok.
+    MESSAGE 'Download cancelled' TYPE 'S'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Download and open file --------------------
+  cl_gui_frontend_services=>gui_download(
+    EXPORTING filename     = lv_fullpath
+              filetype     = 'BIN'
+              bin_filesize = lv_filesize
+    CHANGING  data_tab     = lt_bin
+    EXCEPTIONS OTHERS      = 1 ).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error downloading file' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  cl_gui_frontend_services=>execute(
+    EXPORTING document = lv_fullpath
+    EXCEPTIONS OTHERS  = 1 ).
+
+  IF sy-subrc = 0.
+    MESSAGE 'Document opened successfully' TYPE 'S'.
+  ELSE.
+    MESSAGE 'Document downloaded but could not be opened' TYPE 'W'.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form WOJ_JOBCODE_TO_DESC
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM woj_jobcode_to_desc .
+  CHECK zps_woj_plan-job_group IS NOT INITIAL.
+  gv_jobgrp_pre = zps_woj_plan-job_group.
+  REFRESH gt_jobcode.
+  SORT gt_wojob BY txt70.
+  LOOP AT gt_wojob INTO DATA(gs_wojob) WHERE txt70 = zps_woj_plan-job_group.
+    CLEAR gs_jobcode.
+    gs_jobcode-key = gs_wojob-mstcode.
+    gs_jobcode-text = gs_wojob-code_desc.
+
+    TRANSLATE  gs_jobcode-key  TO UPPER CASE. CONDENSE  gs_jobcode-key.
+    TRANSLATE  gs_jobcode-text TO UPPER CASE. CONDENSE  gs_jobcode-text.
+    APPEND gs_jobcode TO gt_jobcode.
+  ENDLOOP.
+
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-PRIMARY_JOB'   gt_jobcode.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-SECONDARY_JOB' gt_jobcode.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-TERTIARY_JOB'  gt_jobcode.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-QUATERNARY_JOB' gt_jobcode.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form WOJ_POSTJOBCODE_TO_DESC
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM woj_postjobcode_to_desc .
+  CHECK zps_woj_plan-ACT_job_group IS NOT INITIAL.
+  gv_jobgrp_post = zps_woj_plan-ACT_job_group.
+  REFRESH gt_jobcode.
+  SORT gt_wojob BY txt70.
+  LOOP AT gt_wojob INTO DATA(gs_wojob) WHERE txt70 = zps_woj_plan-ACT_job_group.
+    CLEAR gs_jobcode.
+    gs_jobcode-key = gs_wojob-mstcode.
+    gs_jobcode-text = gs_wojob-code_desc.
+
+    TRANSLATE  gs_jobcode-key  TO UPPER CASE. CONDENSE  gs_jobcode-key.
+    TRANSLATE  gs_jobcode-text TO UPPER CASE. CONDENSE  gs_jobcode-text.
+    APPEND gs_jobcode TO gt_jobcode.
+  ENDLOOP.
+
+  PERFORM woj_vrm USING 'zps_woj_plan-act_primary_job'    gt_jobcode.
+  PERFORM woj_vrm USING 'zps_woj_plan-act_secondry_job'  gt_jobcode.
+  PERFORM woj_vrm USING 'zps_woj_plan-act_tertiary_job'   gt_jobcode.
+  PERFORM woj_vrm USING 'ZPS_WOJ_PLAN-act_quaternary_job'  gt_jobcode.
+  PERFORM woj_vrm USING 'zps_woj_plan-act_quinary_job'  gt_jobcode.
+
+ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form insert_new_row1
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM insert_new_row1 .
+*   clear: tabix,g_flag1..
+********g_flag2 used for new record.
+*   if g_flag2 = space.
+*
+**+002 : Changes on 11.01.2016 : Start
+*     get cursor line selline.
+*
+*     if selline eq 0.
+*
+**+002 : Changes on 11.01.2016 : End
+******to creat extra line befor inserting a line.
+*       describe table ist_norm_plan lines l_line.
+*       l_line = l_line + 1.
+*       tc_014_plan-lines = l_line.
+*       insert initial line into ist_norm_plan index l_line.
+*     else. "+002
+**
+**********inserting line.
+**     GET CURSOR LINE selline. "-002 : Changes on 11.01.2016
+**     IF sy-subrc <> '0'.
+**       MESSAGE w176(zps).
+**     ENDIF.
+*       tabix = tc_014_plan-top_line + selline - 1.
+*       read table ist_norm_plan index tabix.
+*       if tabix <> space.
+*         insert initial line into ist_norm_plan index tabix.
+*       endif.
+**-002 : Changes on 11.01.2016 : Start
+**     IF sy-subrc =  '0'.
+**       g_flag2 ='X'.
+**     ENDIF.
+**-002 : Changes on 11.01.2016 : End
+*     endif. "+002
+*   endif.
+*   perform increment_no.
+*   clear ok_code.
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form increment_no
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM increment_no .
+*   clear:count.
+*   loop at ist_norm_plan .
+*     count = count + 1.
+*     ist_norm_plan-g_sl   = count.
+*     modify ist_norm_plan transporting g_sl.
+*   endloop.
+*   clear:ist_norm_plan.
+*
+*   describe table ist_norm_plan lines tc_014_plan-lines.       "+002
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form delete_row1
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM delete_row1 .
+*  clear g_flag2.
+*   clear :ist_norm_plan_del.
+*
+*   loop at ist_norm_plan_del.
+*     if ist_norm_plan-mark <> space.
+*       message e181(zps).
+*     endif.
+*   endloop.
+*   if g_flag1 = space.
+*
+*     perform confirm_delete.
+*     if g_ans = 'J'.
+*
+*       describe table ist_norm_plan lines tc_014_plan-lines.
+*
+*       loop at ist_norm_plan into wa_norm_plan where mark = 'X'.
+*
+*         append wa_norm_plan to ist_norm_plan_del.
+*         tc_014_plan-lines = tc_014_plan-lines - 1.
+*         clear wa_norm_plan.
+*       endloop.
+*
+*       delete ist_norm_plan where mark = 'X'.
+*     endif.
+*
+*     loop at ist_norm_plan into wa_norm_plan where act_code = ' '.
+*       delete ist_norm_plan where act_code = ' '.
+*
+*       append wa_norm_plan to ist_norm_plan_del.
+*       tc_014_plan-lines = tc_014_plan-lines - 1.
+*     endloop.
+*
+*
+**    g_flag1 = 'X'.  "-002 : Changes made on 11.01.2016
+*     clear wa_norm_plan.
+*     perform increment_no.
+*
+*   endif.
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form confirm_delete
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM confirm_delete .
+*
+*   call function 'POPUP_TO_CONFIRM_STEP'
+*     exporting
+*       defaultoption = 'Y'
+*       textline1     = text-004
+*       textline2     = text-005
+*       titel         = text-007
+**      START_COLUMN  = 25
+**      START_ROW     = 6
+**      CANCEL_DISPLAY = 'X'
+*     importing
+*       answer        = g_ans.
+*
+*
+*
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form rigmove_change
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM rigmove_change .
+*   loop at ist_norm_plan into wa_norm_plan where g_sl = sln.
+*
+*     select single  act_desc tot_days into (act_desc, tot_days )
+* from zpswo_actmast  where  act_code = wa_norm_plan-act_code
+*                     and  tot_days = '0.00'.
+*     .
+*     if sy-subrc = '0'.
+*
+*       wa_norm_plan-tot_days = days.
+*       wa_norm_plan-act_desc = act_desc.
+*       modify ist_norm_plan from wa_norm_plan.
+*       clear :sln,act_desc,days,tot_days.
+*
+*     endif.
+*   endloop.
+*
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form delete_single_plandays
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM delete_single_plandays .
+* loop at ist_norm_plan_del into wa_norm_plan where mark = 'X'.
+*
+*     delete from  zpswo_plandays where
+*      act_code = wa_norm_plan-act_code
+*     and rigid = wa_norm_plan-rigid
+*     and act_desc  = wa_norm_plan-act_desc
+*     and tot_days = wa_norm_plan-tot_days.
+*
+*     if sy-subrc = 0.
+*       commit work.
+*       message s180(zps) .
+*     endif.
+*
+*   endloop.
+*   refresh ist_norm_plan_del.
+*   clear: wa_norm_plan.
+*******to make change of slno.
+*   perform insert_plandays.
+*   clear :ist_norm_plan,wa_norm_plan,g_flag1.
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form insert_plandays
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+*FORM insert_plandays .
+*  delete  from zpswo_plandays where geo_wellno = geo_wellno1
+*                                    and wo_jobno = wo_jobno1 .
+*   clear count.
+*   .
+*   loop at ist_norm_plan  into wa_norm_plan.
+*     wa_norm_plan-geo_wellno = geo_wellno1.
+*     wa_norm_plan-wo_jobno = wo_jobno1.
+*
+*     perform time_stamp.
+*
+*     insert into zpswo_plandays values wa_norm_plan.
+*
+*     if sy-subrc = 0.
+*
+*       commit work.
+*       message s173(zps) with zpswo_plandays-geo_wellno
+*          zpswo_plandays-wo_jobno.
+*
+*     endif.
+*   endloop.
+*   clear : wa_norm_plan.
+*
+*ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form time_stamp
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+**FORM time_stamp .
+** if wa_norm_plan-cdate  is initial.
+**     wa_norm_plan-cdate = sy-datum.
+**     wa_norm_plan-cname = sy-uname.
+**
+**     call function 'OIL_DATE_TO_TIMESTAMP'
+**       exporting
+**         i_date               = sy-datum
+**         i_time               = sy-uzeit
+***        I_TZONE              =
+**       importing
+**         e_tstamp             = wa_norm_plan-timestamp
+**       exceptions
+**         invalid_date_or_time = 1
+**         invalid_time_zone    = 2
+**         others               = 3.
+**     if sy-subrc <> 0.
+*** MESSAGE ID SY-MSGID TYPE SY-MSGTY NUMBER SY-MSGNO
+***         WITH SY-MSGV1 SY-MSGV2 SY-MSGV3 SY-MSGV4.
+**     endif.
+**
+**   else.
+**     wa_norm_plan-laeda = sy-datum.
+***    zps_CMD_DPR-aenam = sy-uname.
+**   endif.
+**ENDFORM.
+**&---------------------------------------------------------------------*
+**& Form insert_plandays_0150
+**&---------------------------------------------------------------------*
+**& text
+**&---------------------------------------------------------------------*
+**& -->  p1        text
+**& <--  p2        text
+**&---------------------------------------------------------------------*
+**FORM insert_plandays_0150 .
+**
+**   data : l_rcpt_id type zpswo_plandays-rcpt_id1,
+**          l_bname   type usr02-bname.
+**
+**   data : l_index   type sy-tabix,
+**          l_retcode.
+**
+**   data : l_chk_sms(1).
+**
+**   if wa_zpswo_plandays_t-rcpt_id1 is initial and
+**      wa_zpswo_plandays_t-rcpt_id2 is initial and
+**      wa_zpswo_plandays_t-rcpt_id3 is initial and
+**      wa_zpswo_plandays_t-rcpt_id4 is initial and
+**      wa_zpswo_plandays_t-rcpt_id5 is initial.
+**
+**     refresh it_sval.
+**     clear   it_sval.
+**
+**     l_chk_sms = 'X'.
+**
+**     perform fill_sval.
+**
+**     call function 'POPUP_GET_VALUES'
+**       exporting
+**         no_value_check  = ' '
+**         popup_title     = text-010
+**       importing
+**         returncode      = l_retcode
+**       tables
+**         fields          = it_sval
+**       exceptions
+**         error_in_fields = 1
+**         others          = 2.
+**
+**     loop at it_sval.
+***Recipient 1
+**       if it_sval-fieldname = 'RCPT_ID1' and
+**          not it_sval-value is initial.
+**
+**         move it_sval-value to l_rcpt_id.
+**
+**         select single bname from usr02 into l_bname
+**              where bname = l_rcpt_id.
+**
+**         if sy-subrc eq 0.
+**           move it_sval-value to wa_zpswo_plandays_t-rcpt_id1.
+**         else.
+**           message i273(zps) with l_rcpt_id l_rcpt_id.
+**         endif.
+**
+**       endif.
+**
+***Recipient 2
+**       if it_sval-fieldname = 'RCPT_ID2' and
+**          not it_sval-value is initial.
+**
+**         move it_sval-value to l_rcpt_id.
+**
+**         select single bname from usr02 into l_bname
+**              where bname = l_rcpt_id.
+**
+**         if sy-subrc eq 0.
+**           move it_sval-value to wa_zpswo_plandays_t-rcpt_id2.
+**         else.
+**           message i273(zps) with l_rcpt_id l_rcpt_id.
+**         endif.
+**
+**       endif.
+**
+***Recipient 3
+**       if it_sval-fieldname = 'RCPT_ID3' and
+**          not it_sval-value is initial.
+**
+**         move it_sval-value to l_rcpt_id.
+**
+**         select single bname from usr02 into l_bname
+**              where bname = l_rcpt_id.
+**
+**         if sy-subrc eq 0.
+**           move it_sval-value to wa_zpswo_plandays_t-rcpt_id3.
+**         else.
+**           message i273(zps) with l_rcpt_id l_rcpt_id.
+**         endif.
+**
+**       endif.
+**
+***Recipient 4
+**       if it_sval-fieldname = 'RCPT_ID4' and
+**          not it_sval-value is initial.
+**
+**         move it_sval-value to l_rcpt_id.
+**
+**         select single bname from usr02 into l_bname
+**              where bname = l_rcpt_id.
+**
+**         if sy-subrc eq 0.
+**           move it_sval-value to wa_zpswo_plandays_t-rcpt_id4.
+**         else.
+**           message i273(zps) with l_rcpt_id l_rcpt_id.
+**         endif.
+**
+**       endif.
+**
+***Recipient 5
+**       if it_sval-fieldname = 'RCPT_ID5' and
+**          not it_sval-value is initial.
+**
+**         move it_sval-value to l_rcpt_id.
+**
+**         select single bname from usr02 into l_bname
+**              where bname = l_rcpt_id.
+**
+**         if sy-subrc eq 0.
+**           move it_sval-value to wa_zpswo_plandays_t-rcpt_id5.
+**         else.
+**           message i273(zps) with l_rcpt_id l_rcpt_id.
+**         endif.
+**
+**       endif.
+**
+**     endloop.
+**
+**   endif.
+**
+**   delete  from zpswo_plandays where geo_wellno = geo_wellno1
+**                                    and wo_jobno = wo_jobno1 .
+**   clear count.
+**
+**   loop at ist_norm_plan  into wa_norm_plan.
+**
+**     l_index = sy-tabix.
+**
+***     IF sy-tabix = 1.
+**     wa_norm_plan-rcpt_id1 = wa_zpswo_plandays_t-rcpt_id1.
+**     wa_norm_plan-rcpt_id2 = wa_zpswo_plandays_t-rcpt_id2.
+**     wa_norm_plan-rcpt_id3 = wa_zpswo_plandays_t-rcpt_id3.
+**     wa_norm_plan-rcpt_id4 = wa_zpswo_plandays_t-rcpt_id4.
+**     wa_norm_plan-rcpt_id5 = wa_zpswo_plandays_t-rcpt_id5.
+***     ENDIF.
+**
+**     wa_norm_plan-geo_wellno = geo_wellno1.
+**     wa_norm_plan-wo_jobno = wo_jobno1.
+**
+**     perform time_stamp.
+**
+**     insert into zpswo_plandays values wa_norm_plan.
+**
+**     if sy-subrc = 0.
+**
+**       commit work.
+**       message s173(zps) with zpswo_plandays-geo_wellno
+**          zpswo_plandays-wo_jobno.
+**
+**       if l_index = 1 and l_chk_sms = 'X'.
+**
+**         if not wa_norm_plan-rcpt_id1 is initial.
+**
+**           perform send_sms using geo_wellno1
+**                                  wa_norm_plan-rcpt_id1.
+**
+**           perform send_mail using wa_norm_plan-geo_wellno
+**                                   wa_norm_plan-wo_jobno
+**                                   wa_norm_plan-rcpt_id1.
+**
+**         endif.
+**
+**         if not wa_norm_plan-rcpt_id2 is initial.
+**
+**           perform send_sms using geo_wellno1
+**                                  wa_norm_plan-rcpt_id2.
+**
+**           perform send_mail using wa_norm_plan-geo_wellno
+**                                   wa_norm_plan-wo_jobno
+**                                   wa_norm_plan-rcpt_id2.
+**         endif.
+**
+**         if not wa_norm_plan-rcpt_id3 is initial.
+**
+**           perform send_sms using geo_wellno1
+**                                  wa_norm_plan-rcpt_id3.
+**
+**           perform send_mail using wa_norm_plan-geo_wellno
+**                                   wa_norm_plan-wo_jobno
+**                                   wa_norm_plan-rcpt_id3.
+**         endif.
+**
+**         if not wa_norm_plan-rcpt_id4 is initial.
+**
+**           perform send_sms using geo_wellno1
+**                                  wa_norm_plan-rcpt_id4.
+**
+**           perform send_mail using wa_norm_plan-geo_wellno
+**                                   wa_norm_plan-wo_jobno
+**                                   wa_norm_plan-rcpt_id4.
+**         endif.
+**
+**         if not wa_norm_plan-rcpt_id5 is initial.
+**
+**           perform send_sms using geo_wellno1
+**                                  wa_norm_plan-rcpt_id5.
+**
+**           perform send_mail using wa_norm_plan-geo_wellno
+**                                   wa_norm_plan-wo_jobno
+**                                   wa_norm_plan-rcpt_id5.
+**         endif.
+**       endif.
+**
+**     endif.
+**   endloop.
+**   clear : wa_norm_plan.
+**
+**ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form validate_perforation
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*&      --> P_
+*&      --> ZPS_WELL_INDENT_CURR_PERF_CNT
+*&---------------------------------------------------------------------*
+FORM validate_perforation USING iv_prefix TYPE string
+                                iv_count  TYPE i.
+  FIELD-SYMBOLS: <lv_from> TYPE any,
+                 <lv_to>   TYPE any.
+
+  DATA: lv_index    TYPE i,
+        lv_from_val TYPE p LENGTH 13 DECIMALS 3,
+        lv_to_val   TYPE p LENGTH 13 DECIMALS 3,
+        lv_prev_to  TYPE p LENGTH 13 DECIMALS 3.
+
+  lv_prev_to = 99.            " first FROM must be > 99
+
+  DO iv_count TIMES.
+
+    lv_index = sy-index.
+
+    " Important: clear old assignment
+    UNASSIGN: <lv_from>, <lv_to>.
+
+    ASSIGN COMPONENT |{ iv_prefix }_FROM_{ lv_index }|
+           OF STRUCTURE zps_woj_plan TO <lv_from>.
+    ASSIGN COMPONENT |{ iv_prefix }_TO_{ lv_index }|
+           OF STRUCTURE zps_woj_plan TO <lv_to>.
+
+    CHECK <lv_from> IS ASSIGNED AND <lv_to> IS ASSIGNED.
+
+    lv_from_val = <lv_from>.
+    lv_to_val   = <lv_to>.
+
+    " if both blank skip this row
+    IF lv_from_val IS INITIAL AND lv_to_val IS INITIAL.
+      CONTINUE.
+    ENDIF.
+
+    " one filled and one blank
+    IF lv_from_val IS INITIAL OR lv_to_val IS INITIAL.
+      MESSAGE |{ iv_prefix } { lv_index }: Enter both FROM and TO| TYPE 'E'.
+    ENDIF.
+
+    " FROM check
+    IF lv_from_val <= lv_prev_to.
+      IF lv_index = 1.
+        MESSAGE |{ iv_prefix }_FROM_{ lv_index } must be greater than 99| TYPE 'E'.
+      ELSE.
+        MESSAGE |{ iv_prefix }_FROM_{ lv_index } must be greater than previous TO ({ lv_prev_to })| TYPE 'E'.
+      ENDIF.
+    ENDIF.
+
+    " TO check
+    IF lv_to_val <= lv_from_val.
+      MESSAGE |{ iv_prefix }_TO_{ lv_index } must be greater than { iv_prefix }_FROM_{ lv_index }| TYPE 'E'.
+    ENDIF.
+
+    lv_prev_to = lv_to_val.     " for next row
+
+  ENDDO.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form validate_indent_well
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM validate_indent_well.
+  SELECT SINGLE indent_no , geO_wellno
+    FROM zps_well_indent
+    INTO @DATA(lv_dummy)
+    WHERE indent_no   = @zps_woj_plan-indent_no
+      AND geo_wellno = @zps_woj_plan-geO_wellno
+    AND zapprove = 'A'.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Invalid Indent No / Geo Well No combination' TYPE 'E'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form fetch_POST_WO
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM fetch_POST_WO .
+*Fetch well connected or not.
+
+  SELECT
+    wl_no, WC_no,
+    eff_from_dt ,
+    eff_to_dt ,
+    prd_mth_cd,
+    status_cd
+    FROM oiu_pr_wcvd
+    WHERE wl_no     = @zps_woj_plan-geo_wellno
+    INTO TABLE @DATA(lt_Prod_wcvd).
+
+  IF sy-subrc = 0.
+
+    SORT lt_Prod_wcvd BY  eff_to_dt DESCENDING.
+    READ TABLE Lt_prod_wcvd INTO DATA(ls_prod_wcvd) INDEX 1.
+    IF sy-subrc = 0.
+      DATA(lv_well_comple_num)  = ls_prod_wcvd-wc_no.
+*    well connected or not
+      IF ls_prod_wcvd = 'UN'.
+        zps_woj_plan-well_conn = 'NO'.
+      ELSE.
+        zps_woj_plan-well_conn = 'YES'.
+      ENDIF.
+
+      SELECT wl_no , wc_no ,  pf_no
+        FROM oiu_PR_WC
+       INTO TABLE @DATA(lt_oiu_pr_wc)
+       WHERE wl_no = @zps_woj_plan-geo_wellno AND wc_no = @lv_well_comple_num.
+
+****************************************************************
+      IF sy-subrc = 0.
+        SORT lt_oiu_pr_wc  DESCENDING.
+        READ TABLE lt_oiu_pr_wc INTO DATA(ls_oiu_pr_wc) INDEX 1.
+        IF sy-subrc = 0.
+          gv_ggs = ls_oiu_pr_wc-pf_no.  "GGS no
+
+          SELECT SINGLE  pf_no , pf_name
+            FROM oiu_PR_PF
+           INTO @DATA(lv_pf)
+          WHERE pf_no = @gv_ggs.
+
+          IF sy-subrc = 0.
+            gv_ggs_desc = lv_pf-pf_name.
+          ENDIF.
+
+        ENDIF.
+      ENDIF.
+
+*  get oil and gas count
+      SELECT vt_cd , std_vol_u , std_vol
+        FROM oiu_pr_wcdvlh
+        WHERE wl_no = @ls_prod_wcvd-wl_no
+          AND wc_no = @ls_prod_wcvd-wc_no
+          AND vt_cd = '91'
+          AND prd_dt BETWEEN @zps_woj_plan-last_rigdate
+                         AND @zps_woj_plan-last_rigrelease
+        AND prd_matnr = 'CRUDE'
+        INTO TABLE @DATA(lt_oil).
+
+      IF sy-subrc = 0.
+*        zps_woj_plan-act_oilgain = CONV #( lv_vtcd ).
+        LOOP AT lt_oil INTO DATA(ls_oil).
+          zps_woj_plan-act_oilgain += ls_oil-std_vol.
+        ENDLOOP.
+*        store unit also
+        zps_woj_plan-oil_unit = ls_oil-std_vol_u.
+
+      ENDIF.
+    ENDIF.
+
+    SELECT vt_cd , std_vol_u , std_vol
+          FROM oiu_pr_wcdvlh
+          WHERE wl_no = @ls_prod_wcvd-wl_no
+            AND wc_no = @ls_prod_wcvd-wc_no
+            AND vt_cd IN ('91','60','53','19','52','09')
+            AND prd_dt BETWEEN @zps_woj_plan-last_rigdate
+                           AND @zps_woj_plan-last_rigrelease
+       AND prd_matnr = 'GAS'
+          INTO TABLE @DATA(lt_gas).
+
+    IF sy-subrc = 0.
+      LOOP AT lt_gas INTO DATA(ls_gas).
+        IF ls_gas-vt_cd = '91' OR ls_gas-vt_cd = '60'
+          OR ls_gas-vt_cd = '53' OR ls_gas-vt_cd = '19'.
+          zps_woj_plan-act_gasgain += ls_gas-std_vol.
+        ELSEIF ls_gas-vt_cd = '52' OR ls_gas-vt_cd = '09'.
+          zps_woj_plan-act_gasgain -= ls_gas-std_vol.
+        ENDIF.
+      ENDLOOP.
+      zps_woj_plan-gas_unit = ls_gas-std_vol_u.
+    ENDIF.
+  ENDIF.
+
+
+
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_upload_rigdocument
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_upload_rigdocument .
+
+  TYPES: BEGIN OF ty_doc_payload,
+           file_name    TYPE string,
+           mime_type    TYPE string,
+           file_size    TYPE i,
+           file_content TYPE string,   " Base64 encoded content
+           upload_date  TYPE string,
+           upload_time  TYPE string,
+         END OF ty_doc_payload.
+
+  DATA: lt_files    TYPE filetable,
+        lv_rc       TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255,
+        lv_filename TYPE string,
+        lv_filelen  TYPE i,
+        lv_xstring  TYPE xstring,
+        lv_base64   TYPE string,
+        lv_json     TYPE string,
+        lv_rev      TYPE string,
+        lv_ext_rev  TYPE string,
+        lv_ext      TYPE string,
+        lv_mime     TYPE string,
+        ls_payload  TYPE ty_doc_payload,
+        ls_store    TYPE zps_indent_store.
+
+*-------------------- Validations --------------------
+  " POST document can be uploaded only in change mode
+  IF gv_operation <> 'U'.
+    MESSAGE 'Post document can be uploaded only in Change mode' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  IF zps_woj_plan-indent_no IS INITIAL.
+    MESSAGE 'Enter indent number first' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Browse and read file --------------------
+  cl_gui_frontend_services=>file_open_dialog(
+    CHANGING  file_table = lt_files
+              rc         = lv_rc
+    EXCEPTIONS OTHERS    = 1 ).
+
+  CHECK sy-subrc = 0 AND lines( lt_files ) > 0.
+  lv_filename = lt_files[ 1 ]-filename.
+
+  cl_gui_frontend_services=>gui_upload(
+    EXPORTING filename   = lv_filename
+              filetype   = 'BIN'
+    IMPORTING filelength = lv_filelen
+    CHANGING  data_tab   = lt_bin
+    EXCEPTIONS OTHERS    = 1 ).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'File upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+  CALL FUNCTION 'SCMS_BINARY_TO_XSTRING'
+    EXPORTING
+      input_length = lv_filelen
+    IMPORTING
+      buffer       = lv_xstring
+    TABLES
+      binary_tab   = lt_bin
+    EXCEPTIONS
+      failed       = 1
+      OTHERS       = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'XSTRING conversion failed' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- Base64 and MIME type --------------------
+  lv_base64 = cl_http_utility=>encode_x_base64( lv_xstring ).
+
+  " Extension: reverse the name and cut up to the first dot
+  lv_rev = reverse( lv_filename ).
+  TRY.
+      lv_ext_rev = substring_before( val = lv_rev sub = '.' ).
+    CATCH cx_sy_strg_par_val.
+      CLEAR lv_ext_rev.
+  ENDTRY.
+  lv_ext = to_upper( reverse( lv_ext_rev ) ).
+
+  lv_mime = SWITCH string( lv_ext
+              WHEN 'PDF'  THEN 'application/pdf'
+              WHEN 'JPG'  THEN 'image/jpeg'
+              WHEN 'JPEG' THEN 'image/jpeg'
+              WHEN 'PNG'  THEN 'image/png'
+              WHEN 'GIF'  THEN 'image/gif'
+              WHEN 'BMP'  THEN 'image/bmp'
+              WHEN 'TIF'  THEN 'image/tiff'
+              WHEN 'TIFF' THEN 'image/tiff'
+              WHEN 'DOC'  THEN 'application/msword'
+              WHEN 'DOCX' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+              WHEN 'XLS'  THEN 'application/vnd.ms-excel'
+              WHEN 'XLSX' THEN 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+              WHEN 'PPT'  THEN 'application/vnd.ms-powerpoint'
+              WHEN 'PPTX' THEN 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+              WHEN 'TXT'  THEN 'text/plain'
+              ELSE             'application/octet-stream' ).
+
+*-------------------- Build JSON (same format as PRE document) --------------------
+  ls_payload-file_name    = lv_filename.
+  ls_payload-mime_type    = lv_mime.
+  ls_payload-file_size    = lv_filelen.
+  ls_payload-file_content = lv_base64.
+  ls_payload-upload_date  = sy-datum.
+  ls_payload-upload_time  = sy-uzeit.
+
+  lv_json = /ui2/cl_json=>serialize(
+              data        = ls_payload
+              compress    = abap_true
+              pretty_name = /ui2/cl_json=>pretty_mode-camel_case ).
+
+*-------------------- Find existing POST document id --------------------
+  " Reuse the id of the existing rig document so the new file replaces it
+  IF  zps_woj_plan-doc_id2 IS NOT INITIAL.
+    ls_store-doc_id      = zps_woj_plan-doc_id2.
+  ELSE.
+*    gs_indent_store-doc_id      = cl_system_uuid=>create_uuid_x16_static( ).
+    IF gv_docid_gen2 IS INITIAL.
+
+      "  Generate next Indent Number only once per Create session
+      SELECT MAX( doc_id )
+        INTO @DATA(gv_docid2)
+        FROM zps_indent_store.
+
+
+      gv_docid2 = COND #( WHEN gv_docid2 IS INITIAL THEN 1
+                        ELSE gv_docid2 + 1 ).
+
+      ls_store-doc_id = gv_docid2.
+      gv_docid_gen2  = 'X'.
+      zps_woj_plan-doc_id2 = ls_store-doc_id.
+    ENDIF.
+  ENDIF.
+
+  CLEAR gv_post_doc.
+*  SELECT doc_id
+*    FROM zps_indent_store
+*    WHERE indent_no   = @zps_woj_plan-indent_no
+*      AND indent_type = 'WOJPLAN'
+*      AND doc_stage   = 'POST'
+*    ORDER BY created_at DESCENDING
+*    INTO @gv_post_doc
+*    UP TO 1 ROWS.
+*  ENDSELECT.
+
+  " No POST document yet -> create a new id
+*  IF GV_RIGPOST_doc IS INITIAL.
+*    GV_RIGPOST_doc = cl_system_uuid=>create_uuid_x16_static( ).
+*  ENDIF.
+
+*-------------------- Fill local structure (PRE data in globals stays untouched) --------------------
+*  ls_store-doc_id       = GV_RIGPOST_doc.
+
+  ls_store-indent_no    = zps_woj_plan-indent_no.
+  ls_store-indent_type  = 'WOJPLAN'.
+  ls_store-doc_stage    = 'RPOST'.
+  ls_store-geo_wellno   = zps_woj_plan-geo_wellno.
+  ls_store-file_name    = lv_filename.
+  ls_store-file_size    = lv_filelen.
+  ls_store-mime_type    = lv_mime.
+  ls_store-json_content = lv_json.
+  ls_store-doc_content  = lv_xstring.
+  ls_store-status       = 'P'.
+  ls_store-created_by   = sy-uname.
+  GET TIME STAMP FIELD ls_store-created_at.
+
+*-------------------- Save to database --------------------
+  MODIFY zps_indent_store FROM ls_store.
+
+  IF sy-subrc = 0.
+
+    COMMIT WORK.
+    gsc_rigupload = 'X'.
+    MESSAGE 'Post document uploaded successfully' TYPE 'S'.
+
+  ELSE.
+    ROLLBACK WORK.
+    MESSAGE 'Post document upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F_download_rigdocument
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM F_download_rigdocument .
+*  download document
+  DATA: lv_xstring  TYPE xstring,
+        lv_filename TYPE string,
+        lv_fullpath TYPE string,
+        lv_filesize TYPE i,
+        lv_path     TYPE string,
+        lv_action   TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255.
+
+  IF GV_RIGPOST_doc IS NOT INITIAL.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+    SELECT SINGLE doc_content
+                  file_name
+                  file_size
+    INTO (lv_xstring,
+          lv_filename,
+          lv_filesize)
+    FROM zps_indent_store
+    WHERE doc_id = gv_rigpost_doc.
+
+    IF sy-subrc <> 0.
+      MESSAGE 'No document found Not saved Yet' TYPE 'E' DISPLAY LIKE 'I'.
+    ENDIF.
+*-----------------------------------------------------------------------
+* Convert XSTRING # Binary table
+*-----------------------------------------------------------------------
+
+    CALL FUNCTION 'SCMS_XSTRING_TO_BINARY'
+      EXPORTING
+        buffer     = lv_xstring
+      TABLES
+        binary_tab = lt_bin
+      EXCEPTIONS
+        failed     = 1
+        OTHERS     = 2.
+
+    IF sy-subrc <> 0.
+      MESSAGE 'Error converting document' TYPE 'E'.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Let user choose save location
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>file_save_dialog(
+      EXPORTING
+        default_file_name = lv_filename
+      CHANGING
+        filename          = lv_filename
+        path               = lv_path
+        fullpath           = lv_fullpath
+        user_action        = lv_action
+      EXCEPTIONS
+        OTHERS             = 1 ).
+
+    IF lv_action <> cl_gui_frontend_services=>action_ok.
+      MESSAGE 'Download cancelled' TYPE 'I'.
+      RETURN.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Download file
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>gui_download(
+      EXPORTING
+        filename     = lv_fullpath
+        filetype     = 'BIN'
+        bin_filesize = lv_filesize
+      CHANGING
+        data_tab     = lt_bin
+      EXCEPTIONS
+        file_write_error = 1
+        no_batch         = 2
+        gui_refuse_filetransfer = 3
+        invalid_type     = 4
+        OTHERS           = 5 ).
+
+    IF sy-subrc <> 0.
+      MESSAGE 'Error downloading file' TYPE 'E'.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Open file automatically
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>execute(
+      EXPORTING
+        document = lv_fullpath
+      EXCEPTIONS
+        OTHERS   = 1 ).
+
+    IF sy-subrc = 0.
+      MESSAGE 'Document opened successfully' TYPE 'S'.
+    ELSE.
+      MESSAGE 'Document downloaded but could not be opened' TYPE 'W'.
+    ENDIF.
+
+  ELSE.
+    IF gv_operation <> 'C'.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+      SELECT SINGLE doc_content
+                     file_name
+                     file_size
+       INTO (lv_xstring,
+             lv_filename,
+             lv_filesize)
+       FROM zps_indent_store
+       WHERE GEO_wellNo = zps_woj_plan-geo_wellno
+         AND indent_no = zps_woj_plan-indent_no
+        AND indent_type = 'WOJPLAN'
+        AND doc_stage = 'RPOST'.
+
+      IF sy-subrc <> 0.
+        MESSAGE 'No document found Not saved Yet' TYPE 'I'.
+        RETURN.
+      ENDIF.
+    ENDIF.
+*-----------------------------------------------------------------------
+* Convert XSTRING # Binary table
+*-----------------------------------------------------------------------
+
+  CALL FUNCTION 'SCMS_XSTRING_TO_BINARY'
+    EXPORTING
+      buffer     = lv_xstring
+    TABLES
+      binary_tab = lt_bin
+    EXCEPTIONS
+      failed     = 1
+      OTHERS     = 2.
+
+    IF sy-subrc <> 0.
+      MESSAGE 'Error converting document' TYPE 'E'.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Let user choose save location
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>file_save_dialog(
+      EXPORTING
+        default_file_name = lv_filename
+      CHANGING
+        filename          = lv_filename
+        path               = lv_path
+        fullpath           = lv_fullpath
+        user_action        = lv_action
+      EXCEPTIONS
+        OTHERS             = 1 ).
+
+    IF lv_action <> cl_gui_frontend_services=>action_ok.
+      MESSAGE 'Download cancelled' TYPE 'I'.
+      RETURN.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Download file
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>gui_download(
+      EXPORTING
+        filename     = lv_fullpath
+        filetype     = 'BIN'
+        bin_filesize = lv_filesize
+      CHANGING
+        data_tab     = lt_bin
+      EXCEPTIONS
+        file_write_error = 1
+        no_batch         = 2
+        gui_refuse_filetransfer = 3
+        invalid_type     = 4
+        OTHERS           = 5 ).
+
+    IF sy-subrc <> 0.
+      MESSAGE 'Error downloading file' TYPE 'E'.
+    ENDIF.
+
+*-----------------------------------------------------------------------
+* Open file automatically
+*-----------------------------------------------------------------------
+    cl_gui_frontend_services=>execute(
+      EXPORTING
+        document = lv_fullpath
+      EXCEPTIONS
+        OTHERS   = 1 ).
+
+    IF sy-subrc = 0.
+      MESSAGE 'Document opened successfully' TYPE 'S'.
+    ELSE.
+      MESSAGE 'Document downloaded but could not be opened' TYPE 'W'.
+    ENDIF.
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form F_get_Long_text
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM F_get_Long_text .
+*  DATA: lt_text TYPE STANDARD TABLE OF string.
+*  CALL METHOD go_editor->get_text_as_stream
+*    IMPORTING
+*      text = lt_text.
+*
+*  CONCATENATE LINES OF lt_text
+*         INTO zps_woj_plan-job_detail_summ
+*         SEPARATED BY cl_abap_char_utilities=>newline.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_is_display_mode
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*&      <-- LV_RO_FLAG
+*&---------------------------------------------------------------------*
+FORM f_is_display_mode CHANGING cv_display TYPE abap_bool.
+
+  CASE gv_operation.
+    WHEN 'C' OR 'R' OR 'D'.
+      cv_display = abap_true.
+    WHEN OTHERS.
+      cv_display = abap_false.
+  ENDCASE.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Assign_document_value
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Assign_document_value .
+if zps_woj_plan-doc_id is NOT INITIAL.
+GSC_UPLOADED = 'x'.
+endif.
+
+if zps_woj_plan-doc_id2 is NOT INITIAL.
+*gv_docid_gen2 = 'X'.
+gsc_rigupload  = 'X'.
+endif.
+
+if zps_woj_plan-doc_id3 is NOT INITIAL.
+*gv_docid_gen3 = 'X'.
+
+endif.
+
+ENDFORM.

@@ -1,0 +1,15 @@
+*&---------------------------------------------------------------------*
+*& Modulpool ZPS_WOJ_PLAN
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+PROGRAM ZPS_WOJ_PLAN.
+
+
+INCLUDE ZPS_WOJ_PLAN_TOP.
+
+INCLUDE zps_woj_plan_status_8000o01.
+
+INCLUDE zps_woj_plan_user_command_8i01.
+
+INCLUDE zps_woj_plan_f01.

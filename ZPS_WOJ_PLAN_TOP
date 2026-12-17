@@ -1,0 +1,288 @@
+*&---------------------------------------------------------------------*
+*& Include          ZPS_WOJ_PLAN_TOP
+*&---------------------------------------------------------------------*
+TABLES : Zps_well_indent, zpscivilindent , zps_woj_plan.
+
+
+*&---------------------------------------------------------------------*
+*& STEP 1 : TOP INCLUDE  (data declarations)
+*&---------------------------------------------------------------------*
+DATA: gv_woj_prev_indent TYPE zps_woj_plan-indent_no,
+      gv_woj_vrm_ready   TYPE abap_bool,
+      GV_block_tab       TYPE abap_bool,
+      GV_subscreen       TYPE sy-dynnr VALUE '9001'.
+
+" VRM tables  ( key = DB code , text = description )
+DATA: gt_woj_job_vrm   TYPE vrm_values,   " ZPSWOMST / WOJOB
+      gt_woj_prio_vrm  TYPE vrm_values,   " priority (static)
+      gt_woj_compl_vrm TYPE vrm_values,   " ZPSWOMST / COMPLETION
+      gt_woj_cdtl_vrm  TYPE vrm_values,   " completion detail (static)
+      gt_woj_rig_on    TYPE vrm_values,   " rig type onland
+      gt_woj_rig_off   TYPE vrm_values,   " rig type offshore
+      gt_woj_pmode_vrm TYPE vrm_values,   " OIU_PR_PMCD_TX (WI -> Water injection)
+      gt_category      TYPE vrm_values,
+      gt_fluid_type    TYPE vrm_values,
+      GT_allJOBS       TYPE vrm_values,
+      gs_alljobs       TYPE vrm_value,
+      gt_jobcode       TYPE vrm_values,
+      GS_JOBcODE       TYPE vrm_value,
+      GT_rig_req_cap   TYPE VRM_values,
+      Gs_rig_req_cap   TYPE vrm_value.
+
+DATA: gt_woj_wtype TYPE STANDARD TABLE OF dd07v.   " domain ZWELLTYPE
+
+" Display-only description fields  (screen pe Output only rakhna)
+DATA: gsc_woj_prod_status TYPE oiu_pr_wc_sts_tx-status_de,
+      gsc_woj_curr_res    TYPE oiu_pr_resrv-res_name,
+      gsc_woj_post_res    TYPE oiu_pr_resrv-res_name,
+      gsc_woj_well_type   TYPE dd07v-ddtext,
+      gsc_c_mode         TYPE char1.
+
+*----------------------------------------------------------------------*
+*  Menu Painter Tab Types
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF tab_type,
+         fcode LIKE rsmpe-func,
+       END OF tab_type.
+
+TYPES : BEGIN OF ty_jobs,
+          mstgrp    TYPE   zmstgrp,
+          mstcode   TYPE zqcode,
+          code_desc TYPE  desc35,
+          txt70     TYPE txt70,
+        END OF TY_jobs.
+
+TYPES : BEGIN OF Ty_norm,
+          srno         TYPE numc4,
+          act_code     TYPE char10,
+          Field        TYPE char30,
+          act_codedesc TYPE char40,
+          norm_time    TYPE numc2,
+          uom          TYPE char3,
+          Created_By   TYPE sy-uname,
+          created_on   TYPE sy-datum,
+
+        END OF Ty_norm.
+
+*DATA : BEGIN OF ist_norm_st.
+*        INCLUDE STRUCTURE zpswo_plandays.
+*
+*      end of  is_norm_st.
+
+DATA : gt_norm TYPE TABLE OF Ty_norm,
+       gs_norm TYPE  Ty_norm.
+
+
+TABLES : zpswo_actmast_n, "Workover Activity Master  Plan Days (New)
+         zpswo_actmast_nd."Workover Activity Sub Code Master Plan Days(New)
+
+DATA : BEGIN OF ist_norm_help_0150 OCCURS 0,
+         act_code  TYPE zpswo_actmast_n-act_code,
+         act_desc  TYPE zpswo_actmast_n-act_desc,
+         tot_days  TYPE zpswo_actmast_n-tot_days,
+         iadc_code TYPE zpswo_actmast_n-iadc_code,
+         d_code    TYPE zpswo_actmast_n-d_code,
+       END OF ist_norm_help_0150.
+
+DATA: wa_norm_help_1050 LIKE ist_norm_help_0150.
+
+DATA : wa_zpswo_actmast_nd TYPE zpswo_actmast_nd.
+
+DATA : wa_zpswo_plandays_t TYPE zpswo_plandays.
+
+DATA : g_rigid TYPE zpswo_plandays-rigid.
+
+DATA: g_loc      TYPE zps_wellmast-location,
+      g_tot_days TYPE zpswo_actmast_n-tot_days.
+
+DATA : totaldays TYPE zpswo_plandays-fctr_val,
+       totdays1  TYPE zpswo_plandays-fctr_val.
+
+*Internal table for storing User ID
+DATA  BEGIN OF it_sval OCCURS 0.
+INCLUDE STRUCTURE sval.
+DATA  END   OF it_sval.
+*+002 : End
+DATA : g_bukrsht   TYPE zps_location-bukrs,                 " 20072016
+       g_projectht TYPE zps_location-project,
+       g_validdt   TYPE zps_geowell-well_valid_to . " value '31.03.2016'.
+
+
+Data : GV_GGS type OIU_PF_NO,
+       GV_GGS_DESC type OIU_PF_NAME.
+Data : GSC_RIGUPLOAD type char1.
+
+
+DATA: tab    TYPE STANDARD TABLE OF tab_type WITH NON-UNIQUE DEFAULT KEY INITIAL SIZE 10,
+      gs_tab TYPE tab_type.
+DATA : gv_tcode     TYPE sy-tcode,
+       gv_operation TYPE char1.
+
+
+*&SPWIZARD: FUNCTION CODES FOR TABSTRIP 'TC_WOJPLAN'
+CONSTANTS: BEGIN OF c_tc_wojplan,
+             tab1  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC1',
+             tab2  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC2',
+             tab3  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC3',
+             tab4  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC4',
+             tab5  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC5',
+             tab6  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC6',
+             tab7  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC7',
+             tab8  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC8',
+             tab9  LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC9',
+             tab10 LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC10',
+             tab11 LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC11',
+             tab12 LIKE sy-ucomm VALUE 'TC_WOJPLAN_FC12',
+           END OF c_tc_wojplan.
+*&SPWIZARD: DATA FOR TABSTRIP 'TC_WOJPLAN'
+CONTROLS:  tc_wojplan TYPE TABSTRIP.
+DATA: BEGIN OF g_tc_wojplan,
+        subscreen   LIKE sy-dynnr,
+        prog        LIKE sy-repid VALUE 'ZPS_WOJ_PLAN',
+        pressed_tab LIKE sy-ucomm VALUE c_tc_wojplan-tab1,
+      END OF g_tc_wojplan.
+DATA:      ok_code LIKE sy-ucomm.
+
+DATA : GV_INT_CASING_Count TYPE i.
+
+DATA : gv_post  TYPE bool.
+
+
+*Screen variable
+DATA: gsc_well_type           TYPE char40,
+      gsc_production_mode     TYPE char40,
+      gsc_production_postmode TYPE char40.
+
+* Upload
+DATA: gv_filename TYPE string,
+      gv_xstring  TYPE xstring,
+      gv_filelen  TYPE i.
+DATA :GV_current_doc TYPE numc10.
+DATA :GV_POST_doc TYPE numc10.
+DATA :GV_RIGPOST_doc TYPE numc10.
+*      gs_doc      TYPE zps_indent_store.
+DATA: gs_indent_store TYPE zps_indent_store,
+      gt_indent_store TYPE STANDARD TABLE OF zps_indent_store.
+
+DATA : GSC_Uploaded TYPE bool,
+       gv_pupload   TYPE char1.
+
+
+* primary secondary job
+DATA :gt_wojob        TYPE TABLE OF ty_jobs,
+      gs_WOJOB        TYPE ty_jobs,
+      gt_wojob_filter TYPE TABLE OF ty_jobs,
+      gs_wojob_filter TYPE ty_jobs.
+*      gs_alljobs  type vrm_values.
+
+
+
+DATA : gt_jobgrp TYPE TABLE OF char30.
+DATA : gsc_jobgrp TYPE text70.
+DATA : GV_jobgrp_pre TYPE text70.
+DATA : GV_jobgrp_post TYPE text70.
+
+
+* gt_norm time
+CONTROLS: tc_014_plan TYPE TABLEVIEW USING SCREEN 0140.
+DATA:geo_wellno1 TYPE zpswo_plandays-geo_wellno,
+     wo_jobno1   TYPE zpswo_plandays-wo_jobno,
+*    totaldays   LIKE zpswo_plandays-tot_days, "-002
+     act_desc    TYPE zpswo_plandays-act_desc,
+     tot_days    TYPE zpswo_plandays-tot_days.  ",-002
+*    totdays1    TYPE zpswo_plandays-tot_days . "-002
+
+
+DATA : BEGIN OF ist_norm_st.
+         INCLUDE STRUCTURE zpswo_plandays.
+DATA:    mark TYPE c.
+DATA : END OF ist_norm_st.
+DATA: ist_norm_plan LIKE ist_norm_st OCCURS 0 WITH HEADER LINE,
+      wa_norm_plan  LIKE ist_norm_st.
+DATA: ist_norm_plan_del LIKE  ist_norm_st OCCURS 0 WITH HEADER LINE.
+
+TYPES: BEGIN OF ty_norm_help,
+         act_code  TYPE zpswo_actmast-act_code,
+         act_desc  TYPE zpswo_actmast-act_desc,
+         tot_days  TYPE zpswo_actmast-tot_days,
+         iadc_code TYPE zpswo_actmast-iadc_code,
+         d_code    TYPE zpswo_actmast-d_code,
+       END OF ty_norm_help.
+
+DATA:
+  ist_norm_help TYPE TABLE OF ty_norm_help WITH EMPTY KEY,
+  wa_norm_help  TYPE ty_norm_help.
+
+DATA:
+  gv_count  TYPE n LENGTH 4,
+  gv_days   TYPE zpswo_plandays-tot_days,
+  gv_sln    TYPE zpswo_plandays-g_sl,
+  gv_tstamp TYPE timestamp.
+
+*DATA : BEGIN OF ist_norm_help_0150 OCCURS 0,
+*          act_code  TYPE zpswo_actmast_n-act_code,
+*          act_desc  TYPE zpswo_actmast_n-act_desc,
+*          tot_days  TYPE zpswo_actmast_n-tot_days,
+*          iadc_code TYPE zpswo_actmast_n-iadc_code,
+*          d_code    TYPE zpswo_actmast_n-d_code,
+*      END OF ist_norm_help_0150.
+*
+*DATA: wa_norm_help_1050 LIKE ist_norm_help_0150.
+
+*DATA : wa_zpswo_actmast_nd TYPE zpswo_actmast_nd.
+*
+*DATA : wa_zpswo_plandays_t TYPE zpswo_plandays.
+*
+*DATA : g_rigid TYPE zpswo_plandays-rigid.
+*
+*DATA: g_loc      TYPE zps_wellmast-location,
+*      g_tot_days TYPE zpswo_actmast_n-tot_days.
+*
+*DATA : totaldays TYPE zpswo_plandays-fctr_val,
+*       totdays1  TYPE zpswo_plandays-fctr_val.
+*
+**---Defining the old_ok_code like sy-ucomm .
+
+DATA :   old_ok_code LIKE sy-ucomm.
+TABLES: zpswo_plandays,zpswo_actmast.
+DATA: selline LIKE sy-stepl,
+      tabix   LIKE sy-tabix,l_line  TYPE i.
+DATA : g_lock,g_del_lock,g_single_pl,g_dual_pl,g_flag,
+       g_ans,g_flag1,g_flag2,g_flag3,g_flag4.
+DATA:count(4),days TYPE zpswo_plandays-tot_days,sln TYPE
+zpswo_plandays-g_sl.
+DATA: g_tstamp  TYPE timestamp.
+
+Data : GV_docid_gen1 type c,
+       GV_docid_gen2 type c,
+       GV_docid_gen3 type c.
+
+*
+*----------------------------------------------------------------------*
+* Long text editor (CC_TEXT) globals
+*----------------------------------------------------------------------*
+DATA: go_container  TYPE REF TO cl_gui_custom_container,
+      go_editor     TYPE REF TO cl_gui_textedit,
+      gv_text_shown TYPE string,        " Last text pushed to / pulled from editor
+      gv_ro_applied TYPE abap_bool,     " Last read-only state applied to editor
+      gv_ro_set     TYPE abap_bool.     " Flag: has read-only state been applied at least once
+
+* NOTE: Replace gv_display_mode with your existing display/change flag
+* (ABAP_TRUE = display mode, ABAP_FALSE = change/create mode)
+* DATA gv_display_mode TYPE abap_bool.
+
+* Eight Post Reservoir Zone screen fields (GSC1 - GSC8)
+DATA: gsc1 TYPE oiu_pr_wc-reszn,
+      gsc2 TYPE oiu_pr_wc-reszn,
+      gsc3 TYPE oiu_pr_wc-reszn,
+      gsc4 TYPE oiu_pr_wc-reszn,
+      gsc5 TYPE oiu_pr_wc-reszn,
+      gsc6 TYPE oiu_pr_wc-reszn,
+      gsc7 TYPE oiu_pr_wc-reszn,
+      gsc8 TYPE oiu_pr_wc-reszn.
+
+* Flag to prefill GSC fields only once per screen load
+DATA: gv_gsc_prefilled TYPE abap_bool.
+
+* Backtick literal is a MUST, because a normal '...' literal drops trailing spaces.
+CONSTANTS: gc_zone_sep TYPE string VALUE ` + `.

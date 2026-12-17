@@ -1,0 +1,1204 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_WOJ_PLAN_STATUS_8000O01.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Module STATUS_8000 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_8000 OUTPUT.
+
+
+  gv_tcode = sy-tcode.
+
+  CLEAR :tab , gs_tab.
+  gs_tab-fcode = 'SAVE'.
+  APPEND gs_tab TO tab.
+
+  IF sy-uname(3) <> 'CAB' AND sy-uname(3) <> 'CPS' AND sy-uname <> 'SAP_AYAN'.
+
+    IF  gv_tcode = 'ZPSWOJPLAN01'.
+      PERFORM Authorization_check.
+      gv_operation = 'C'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN02'.
+      PERFORM Authorization_check.
+      gv_operation = 'U'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN03'.
+      PERFORM Authorization_check.
+      gv_operation = 'R'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN04'.
+      PERFORM Authorization_check.
+      gv_operation = 'D'.
+
+    ENDIF.
+
+  ELSE.
+    IF  gv_tcode   = 'ZPSWOJPLAN01'.
+      gv_operation = 'C'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN02'.
+      gv_operation = 'U'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN03'.
+      gv_operation = 'R'.
+
+    ELSEIF gv_tcode = 'ZPSWOJPLAN04'.
+      gv_operation = 'D'.
+
+    ENDIF.
+  ENDIF.
+
+
+  CASE gv_operation.
+
+    WHEN 'C'.
+*   gs_tab-fcode = 'CREA'.
+*   APPEND gs_tab TO tab.
+      DELETE tab WHERE fcode = 'SAVE'.
+
+      gs_tab-fcode = 'DELE'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'CHAN'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'DISP'.
+      APPEND gs_tab TO tab.
+
+    WHEN 'U'.
+      DELETE tab WHERE fcode = 'SAVE'.
+
+      gs_tab-fcode = 'CREA'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'DELE'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'DISP'.
+      APPEND gs_tab TO tab.
+
+    WHEN 'D'.
+
+      gs_tab-fcode = 'CREA'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'CHAN'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'DISP'.
+      APPEND gs_tab TO tab.
+
+    WHEN 'R'.
+
+      gs_tab-fcode = 'CREA'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'CHAN'.
+      APPEND gs_tab TO tab.
+
+      gs_tab-fcode = 'DELE'.
+      APPEND gs_tab TO tab.
+
+  ENDCASE.
+
+
+  IF sy-uname(3) <> 'CPS' AND gv_tcode = 'ZPSWOJINDENT' AND sy-uname <> 'SAP_AYAN'.
+    MESSAGE : 'You are not authorized for This Tcode ' TYPE 'E'.
+  ENDIF.
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+  SET TITLEBAR 'PF_TITLE'.
+
+
+
+ENDMODULE.
+
+
+*&SPWIZARD: OUTPUT MODULE FOR TS 'TC_WOJPLAN'. DO NOT CHANGE THIS LINE!
+*&SPWIZARD: SETS ACTIVE TAB
+MODULE tc_wojplan_active_tab_set OUTPUT.
+  tc_wojplan-activetab = g_tc_wojplan-pressed_tab.
+  CASE g_tc_wojplan-pressed_tab.
+    WHEN c_tc_wojplan-tab1.
+      g_tc_wojplan-subscreen = '9001'.
+    WHEN c_tc_wojplan-tab2.
+      g_tc_wojplan-subscreen = '9002'.
+    WHEN c_tc_wojplan-tab3.
+      g_tc_wojplan-subscreen = '9003'.
+    WHEN c_tc_wojplan-tab4.
+      g_tc_wojplan-subscreen = '9004'.
+*    WHEN c_tc_wojplan-tab5.
+*      g_tc_wojplan-subscreen = '9005'.
+    WHEN c_tc_wojplan-tab6.
+      g_tc_wojplan-subscreen = '9006'.
+    WHEN c_tc_wojplan-tab7.
+      g_tc_wojplan-subscreen = '9007'.
+    WHEN c_tc_wojplan-tab8.
+      g_tc_wojplan-subscreen = '9008'.
+    WHEN c_tc_wojplan-tab9.
+      g_tc_wojplan-subscreen = '9009'.
+    WHEN c_tc_wojplan-tab10.
+      g_tc_wojplan-subscreen = '9010'.
+    WHEN c_tc_wojplan-tab11.
+      g_tc_wojplan-subscreen = '9011'.
+    WHEN c_tc_wojplan-tab12.
+      g_tc_wojplan-subscreen = '9012'.
+    WHEN OTHERS.
+*&SPWIZARD:      DO NOTHING
+  ENDCASE.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module SET_WOJ_DROPDOWNS OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE set_woj_dropdowns OUTPUT.
+  PERFORM woj_set_dropdowns.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_0110 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_0110 OUTPUT.
+
+
+*hide perforation
+  DATA(lv_count) = zps_woj_plan-curr_perf_cnt.
+  DATA(lv_count_post) = zps_woj_plan-post_perf_cnt.
+  LOOP AT SCREEN.
+    IF lv_count IS NOT INITIAL.
+      CASE screen-group1.
+        WHEN 'R1'.
+          screen-active = COND #( WHEN lv_count >= 1 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+        WHEN 'R2'.
+          screen-active = COND #( WHEN lv_count >= 2 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R3'.
+          screen-active = COND #( WHEN lv_count >= 3 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R4'.
+          screen-active = COND #( WHEN lv_count >= 4 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R5'.
+          screen-active = COND #( WHEN lv_count >= 5 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R6'.
+          screen-active = COND #( WHEN lv_count >= 6 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R7'.
+          screen-active = COND #( WHEN lv_count >= 7 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R8'.
+          screen-active = COND #( WHEN lv_count >= 8 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R9'.
+          screen-active = COND #( WHEN lv_count >= 9 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'R10'.
+          screen-active = COND #( WHEN lv_count >= 10 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+      ENDCASE.
+      MODIFY SCREEN.
+    ELSE.
+      CASE screen-group1.
+        WHEN 'R1'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R2'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R3'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R4'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R5'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R6'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R7'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R8'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R9'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'R10'.
+          screen-invisible = 1.
+          screen-active    = 0.
+      ENDCASE.
+      MODIFY SCREEN.
+    ENDIF.
+*    hide post perf
+    IF lv_count_post IS NOT INITIAL.
+
+      CASE screen-group1.
+        WHEN 'P1'.
+          screen-active = COND #( WHEN lv_count_post >= 1 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P2'.
+          screen-active = COND #( WHEN lv_count_post >= 2 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P3'.
+          screen-active = COND #( WHEN lv_count_post >= 3 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P4'.
+          screen-active = COND #( WHEN lv_count_post >= 4 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P5'.
+          screen-active = COND #( WHEN lv_count_post >= 5 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P6'.
+          screen-active = COND #( WHEN lv_count_post >= 6 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P7'.
+          screen-active = COND #( WHEN lv_count_post >= 7 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P8'.
+          screen-active = COND #( WHEN lv_count_post >= 8 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P9'.
+          screen-active = COND #( WHEN lv_count_post >= 9 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'P10'.
+          screen-active = COND #( WHEN lv_count_post >= 10 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+      ENDCASE.
+
+      MODIFY SCREEN.
+
+    ELSE.
+
+      CASE screen-group1.
+        WHEN 'P1'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P2'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P3'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P4'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P5'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P6'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P7'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P8'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P9'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+        WHEN 'P10'.
+          screen-invisible = 1.
+          screen-active    = 0.
+
+
+      ENDCASE.
+      MODIFY SCREEN.
+    ENDIF.
+
+*    intermediate casing size hide
+* count casing size value from case1 to case10
+    IF GV_INT_CASING_Count IS INITIAL AND zps_woj_plan IS NOT INITIAL.
+      IF zps_woj_plan-intr_csg_size1 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size2 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size3 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size4 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size5 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size6 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size7 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size8 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size9 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      IF zps_woj_plan-intr_csg_size10 IS NOT INITIAL.
+        gv_int_casing_count += 1.
+      ENDIF.
+
+      gv_int_casing_count -= 1.
+    ENDIF.
+
+* logic for intermediate casing field
+    IF GV_INT_CASING_Count IS NOT INITIAL.
+      CASE screen-group1.
+        WHEN 'I1'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 1 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+        WHEN 'I2'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 2 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I3'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 3 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I4'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 4 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I5'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 5 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I6'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 6 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I7'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 7 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I8'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 8 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I9'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 9 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+        WHEN 'I10'.
+          screen-active = COND #( WHEN GV_INT_CASING_Count >= 10 THEN 1 ELSE 0 ).
+          screen-invisible = 0.
+
+      ENDCASE.
+      MODIFY SCREEN.
+    ELSE.
+      CASE screen-group1.
+        WHEN 'I1'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I2'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I3'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I4'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I5'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I6'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I7'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I8'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I9'.
+          screen-invisible = 1.
+          screen-active    = 0.
+        WHEN 'I10'.
+          screen-invisible = 1.
+          screen-active    = 0.
+      ENDCASE.
+      MODIFY SCREEN.
+    ENDIF.
+
+
+  ENDLOOP.
+* if WOJ Plan Approve lock all pre woj plan field
+  IF gv_operation = 'U' OR gv_operation = 'C'.
+    IF zps_woj_plan-zapprove = 'A' OR zps_woj_plan-zapprove = 'S'.
+      LOOP AT SCREEN.
+        IF screen-group2 = 'PRE'.
+          screen-input = 0.
+        ENDIF.
+        MODIFY SCREEN.
+      ENDLOOP.
+
+    ELSEIF zps_woj_plan-zapprove = 'R' OR zps_woj_plan-zapprove = 'D' OR zps_woj_plan-zapprove = '' .
+      LOOP AT SCREEN.
+        IF screen-group2 = 'PST'.
+          screen-input = 0.
+          MODIFY SCREEN.
+        ENDIF.
+      ENDLOOP.
+
+    ENDIF.
+  ELSEIF  gv_operation = 'R' OR gv_operation = 'D'.
+    LOOP AT SCREEN.
+      if screen-name <> 'DOWNLOAD'.
+      screen-input = 0.
+      MODIFY SCREEN.
+      endif.
+    ENDLOOP.
+  ENDIF.
+
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_9000 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9000 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+  IF gv_operation = 'R' OR gv_operation = 'D'.
+    LOOP AT SCREEN.
+      IF screen-name = 'ZPS_WOJ_PLAN-APPROVER'.
+        screen-input = 0.
+      ELSEIF screen-name = 'SUBMIT'.
+        screen-input = 0.
+        screen-active = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF gv_operation = 'U'.
+    IF zps_woj_plan-zapprove = 'A'.
+      LOOP AT SCREEN.
+        IF screen-name = 'ZPS_WOJ_PLAN-APPROVER'.
+          screen-input = 0.
+        ELSEIF screen-name = 'SUBMIT'.
+          screen-input = 0.
+          screen-active = 0.
+        ENDIF.
+        MODIFY SCREEN.
+      ENDLOOP.
+    ENDIF.
+  ENDIF.
+
+*   IF go_editor IS INITIAL.
+*
+*    CREATE OBJECT go_container
+*      EXPORTING
+*        container_name = 'CC_TEXT'.
+*
+*    CREATE OBJECT go_editor
+*      EXPORTING
+*        parent = go_container.
+*
+*  ENDIF.
+
+  CLEAR OK_code.
+  CLEAR sy-ucomm.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module ACTIVE_INAVTIVE_TAB OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE active_inavtive_tab OUTPUT.
+
+*  DATA lv_post_tab TYPE abap_bool.
+*
+*  " Check whether the tab currently pressed is a POST tab (10-12)
+*  lv_post_tab = xsdbool( g_tc_wojplan-pressed_tab = c_tc_wojplan-tab10
+*                      OR g_tc_wojplan-pressed_tab = c_tc_wojplan-tab11
+*                      OR g_tc_wojplan-pressed_tab = c_tc_wojplan-tab5 ).
+*
+*  IF gv_operation = 'U' OR gv_operation = 'D' OR gv_operation = 'R'.
+*
+*    " Approved record -> block PRE tabs and open POST tabs
+*    gv_block_tab = xsdbool( zps_woj_plan-zapprove = 'A' ).
+*
+*    LOOP AT SCREEN.
+*      IF screen-group1 = 'PRE'.
+*        " PRE fields: hidden when approved, visible when not approved
+*        IF gv_block_tab = abap_true.
+*          screen-input  = 0.
+**          screen-active = 0.
+*        ELSE.
+*          screen-input  = 1.
+**          screen-active = 1.
+*        ENDIF.
+*      ELSEIF screen-group1 = 'POS'.
+*        " POST fields: hidden when not approved, visible when approved
+*        IF gv_block_tab = abap_false.
+*          screen-input  = 0.
+**          screen-active = 0.
+*        ELSE.
+*          screen-input  = 1.
+**          screen-active = 1.
+*        ENDIF.
+*      ENDIF.
+*      MODIFY SCREEN.
+*    ENDLOOP.
+*
+*    " Reset the tab only if the current tab is not valid for this state.
+*    " Do NOT force the subscreen here, because module
+*    " TC_WOJPLAN_ACTIVE_TAB_SET (runs after this module) already sets
+*    " the subscreen and active tab from PRESSED_TAB.
+*    IF gv_block_tab = abap_true AND lv_post_tab = abap_false.
+*      " Approved but user is on a PRE tab -> move to first POST tab
+*      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab10.
+*    ELSEIF gv_block_tab = abap_false AND lv_post_tab = abap_true.
+*      " Not approved but user is on a POST tab -> move to first PRE tab
+*      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab1.
+*    ENDIF.
+*
+*  ELSE.   " Create mode (gv_operation = 'C')
+*
+*    " In create mode POST fields are always hidden
+*    LOOP AT SCREEN.
+*      IF screen-group1 = 'POS'.
+*        screen-input  = 0.
+**        screen-active = 0.
+*      ELSE.
+*        screen-input  = 1.
+**        screen-active = 1.
+*      ENDIF.
+*      MODIFY SCREEN.
+*    ENDLOOP.
+*
+*    " POST tabs are not allowed in create mode -> go back to first tab
+**    IF lv_post_tab = abap_true.
+**      g_tc_wojplan-pressed_tab = c_tc_wojplan-tab1.
+**    ENDIF.
+*
+*  ENDIF.
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_9012 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9012 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+*if gv_
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module COUNT_DAYS OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE count_days OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+* Total IML Days
+  zps_woj_plan-tot_ilm_days =
+      zps_woj_plan-plnd_ilm_days +
+      zps_woj_plan-add_ilm_days.
+
+* Total WOJ Days
+  zps_woj_plan-tot_woj_days =
+      zps_woj_plan-plnd_wo_days +
+      zps_woj_plan-add_woj_days.
+
+* Total Planned Days
+  zps_woj_plan-tot_plan_day =
+      zps_woj_plan-plnd_ilm_days +
+      zps_woj_plan-plnd_wo_days.
+
+* Total Revised Days
+  zps_woj_plan-rev_tot_days =
+      zps_woj_plan-add_ilm_days +
+      zps_woj_plan-add_woJ_days.
+
+* Grand Total Days
+  zps_woj_plan-grand_tot_days =
+      zps_woj_plan-tot_ilm_days +
+      zps_woj_plan-tot_woj_days.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module INIT_GLOBAL_VAR_0150 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE init_global_var_0150 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+
+  CLEAR totaldays.
+
+  LOOP AT ist_norm_plan .
+    totaldays = totaldays + ist_norm_plan-tot_days.
+  ENDLOOP.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module SCREEN_ATT_0140 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE screen_att_0140 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+  LOOP AT SCREEN.
+    IF screen-group1 = 'T1'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+
+
+    IF old_ok_code = 'DISP' OR old_ok_code = 'DELE'..
+
+      IF screen-group1 = 'T2'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+      .
+      IF screen-group1 = 'AD'.
+        screen-invisible = 1.
+        MODIFY SCREEN.
+      ENDIF.
+      IF screen-group1 = 'DE'.
+        screen-invisible = 1.
+        MODIFY SCREEN.
+      ENDIF.
+
+      IF screen-group1 = 'AD1'.
+        screen-invisible = '1'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+
+
+    ENDIF.
+
+*+002 : Disable Rig ID input field in change mode
+    IF old_ok_code = 'CHAN'.
+
+      IF screen-group2 = '002'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+
+    ENDIF.
+*+002 : End
+
+  ENDLOOP.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module DISABLE_FIELDS_0140 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE disable_fields_0140 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+  LOOP AT SCREEN.
+
+    IF screen-name = 'ZPSWO_PLANDAYS-TOT_DAYS'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+
+
+    IF screen-name = 'ZPSWO_PLANDAYS-CNAME'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+
+    IF screen-name = 'ZPSWO_PLANDAYS-CDATE'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+
+    IF screen-name = 'ZPSWO_PLANDAYS-LAEDA'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+    IF screen-name = 'ZPSWO_PLANDAYS-AENAM'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+    IF screen-name = 'ZPSWO_PLANDAYS-TIMESTAMP'.
+      screen-input = 0.
+      MODIFY SCREEN.
+    ENDIF.
+
+  ENDLOOP.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module SET_SCREEN_ATTRIB_0150 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE set_screen_attrib_0150 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+  LOOP AT SCREEN.
+
+    IF old_ok_code = 'DISP' OR old_ok_code = 'DELE'.
+
+      IF screen-group1 = 'T2'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+
+    ELSE.
+
+      CLEAR : wa_zpswo_actmast_nd.
+
+      SELECT SINGLE * FROM zpswo_actmast_nd INTO wa_zpswo_actmast_nd
+              WHERE act_code = wa_norm_plan-act_code.
+
+      IF sy-subrc EQ 0.
+
+        IF screen-group3 = '003'.
+          screen-input = 1.
+          MODIFY SCREEN.
+        ENDIF.
+
+      ELSE.
+
+        CLEAR g_tot_days.
+
+        SELECT SINGLE tot_days FROM zpswo_actmast_n INTO g_tot_days
+            WHERE act_code = wa_norm_plan-act_code.
+
+        IF sy-subrc EQ 0.
+
+          IF g_tot_days GT 0.
+
+            IF screen-group3 = '003'.
+              screen-input = 0.
+              MODIFY SCREEN.
+            ENDIF.
+
+          ELSE.
+
+            IF screen-name = 'ZPSWO_PLANDAYS-TOT_DAYS'.
+              screen-input = 1.
+              MODIFY SCREEN.
+            ENDIF.
+
+            IF screen-group3 = '003'.
+              screen-input = 0.
+              MODIFY SCREEN.
+            ENDIF.
+
+          ENDIF.
+
+        ENDIF.
+
+      ENDIF.
+
+*      CLEAR g_tot_days.
+*
+*      SELECT SINGLE tot_days FROM zpswo_actmast_n INTO g_tot_days
+*          WHERE act_code = wa_norm_plan-act_code.
+*
+*      IF sy-subrc EQ 0 AND g_tot_days GT 0.
+*
+*        IF screen-group3 = '003'.
+*          screen-input = 0.
+*          MODIFY SCREEN.
+*        ENDIF.
+*
+*      ELSE.
+*
+*        IF screen-group3 = '003'.
+*          screen-input = 1.
+*          MODIFY SCREEN.
+*        ENDIF.
+*
+*      ENDIF.
+
+    ENDIF.
+
+  ENDLOOP.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module FILL_TC_014_PLAN_0150 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE fill_tc_014_plan_0150 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+*
+
+*  geo_wellno1 = zps_woplan-wellid.
+  geo_wellno1 = zps_woj_plan-wellid.
+*  wo_jobno1 = zps_woplan-wo_jobno.
+*  wo_jobno1 = zps_woj_plan-wo_jobno.
+
+  zpswo_plandays-rigid = g_rigid.  "+002
+
+***********************************************************************
+* Commented on 29.10.2015 : Start *
+***********************************************************************
+*******to sum total days.
+*  CLEAR :totaldays.
+**************************************************
+** DYS,DESC WILL NOT CHANGE WHEN
+** TOT_DAYS  0.00 AND VALUE WILL COME WHEN ENTER IN SLNO AND DAYS
+********************************************
+*  LOOP AT ist_norm_plan .
+*
+*    totaldays  = totaldays + ist_norm_plan-tot_days.
+*
+*    SELECT SINGLE *  FROM zpswo_actmast_n
+*         WHERE  act_code = ist_norm_plan-act_code AND
+*                tot_days = '0.00'.
+*
+*    IF sy-subrc = '0'.
+*
+*      MODIFY ist_norm_plan.
+*
+*      CLEAR : act_desc,tot_days.
+*********************************************
+**VALUE OF ACT DESC FOR ALL CODES
+********************************************
+*    ELSE.
+*
+*      SELECT SINGLE  act_desc tot_days INTO (act_desc, tot_days )
+*           FROM zpswo_actmast_n
+*               WHERE act_code = ist_norm_plan-act_code.
+*
+*      ist_norm_plan-act_desc = act_desc.
+*      ist_norm_plan-tot_days = tot_days.
+*
+*      MODIFY ist_norm_plan .
+*
+*      CLEAR : act_desc,tot_days.
+*
+*    ENDIF.
+*
+*  ENDLOOP.
+***********************************************************************
+* Commented on 29.10.2015 : End *
+***********************************************************************
+
+  READ TABLE ist_norm_plan INTO zpswo_plandays
+                         INDEX tc_014_plan-current_line.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module CONTRL_PERFORATION OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE contrl_perforation OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+  DATA: lv_del_pos TYPE i,
+        lv_idx     TYPE i.
+
+  CLEAR lv_count.
+
+  ok_code = sy-ucomm.
+
+  FIELD-SYMBOLS:
+    <fs_from_curr> TYPE any,
+    <fs_to_curr>   TYPE any,
+    <fs_from_next> TYPE any,
+    <fs_to_next>   TYPE any,
+    <fs_last_from> TYPE any,
+    <fs_last_to>   TYPE any.
+
+  CASE ok_code.
+
+    WHEN 'D1' OR 'D2' OR 'D3' OR 'D4' OR 'D5'
+      OR 'D6' OR 'D7' OR 'D8' OR 'D9' OR 'D10'.
+
+      "Delete position from button pressed
+      lv_del_pos = ok_code+1.
+
+      lv_count = zps_woj_plan-post_perf_cnt.
+
+      IF lv_del_pos <= lv_count.
+
+        "Shift data up
+        DO lv_count - lv_del_pos TIMES.
+
+          lv_idx = lv_del_pos + sy-index - 1.
+
+          ASSIGN COMPONENT |PPERF_FROM_{ lv_idx }|
+                 OF STRUCTURE zps_woj_plan TO <fs_from_curr>.
+
+          ASSIGN COMPONENT |PPERF_TO_{ lv_idx }|
+                 OF STRUCTURE zps_woj_plan TO <fs_to_curr>.
+
+          ASSIGN COMPONENT |PPERF_FROM_{ lv_idx + 1 }|
+                 OF STRUCTURE zps_woj_plan TO <fs_from_next>.
+
+          ASSIGN COMPONENT |PPERF_TO_{ lv_idx + 1 }|
+                 OF STRUCTURE zps_woj_plan TO <fs_to_next>.
+
+          IF <fs_from_curr> IS ASSIGNED
+             AND <fs_from_next> IS ASSIGNED.
+            <fs_from_curr> = <fs_from_next>.
+          ENDIF.
+
+          IF <fs_to_curr> IS ASSIGNED
+             AND <fs_to_next> IS ASSIGNED.
+            <fs_to_curr> = <fs_to_next>.
+          ENDIF.
+
+        ENDDO.
+
+        "Clear last entry
+        ASSIGN COMPONENT |PPERF_FROM_{ lv_count }|
+               OF STRUCTURE zps_woj_plan TO <fs_last_from>.
+
+        IF <fs_last_from> IS ASSIGNED.
+          CLEAR <fs_last_from>.
+        ENDIF.
+
+        ASSIGN COMPONENT |PPERF_TO_{ lv_count }|
+               OF STRUCTURE zps_woj_plan TO <fs_last_to>.
+
+        IF <fs_last_to> IS ASSIGNED.
+          CLEAR <fs_last_to>.
+        ENDIF.
+
+        "Decrease count
+        zps_woj_plan-post_perf_cnt =
+          zps_woj_plan-post_perf_cnt - 1.
+
+      ENDIF.
+
+  ENDCASE.
+
+
+*  deviated logic
+  if ZPS_WOJ_PLAN-JOB_DEVIATED_PLAN is NOT INITIAL.
+    if ZPS_WOJ_PLAN-JOB_DEVIATED_PLAN = 'YES'.
+      LOOP AT SCREEN.
+        if screen-name = 'ZPS_WOJ_PLAN-DEVIATION_REASON'.
+        SCreen-input = 1.
+        MODIFY SCREEN.
+        endif.
+      ENDLOOP.
+    endif.
+  endif.
+
+
+*  IF go_editor IS INITIAL.
+*
+*    CREATE OBJECT go_container
+*      EXPORTING
+*        container_name = 'CC_TEXT'.
+*
+*    CREATE OBJECT go_editor
+*      EXPORTING
+*        parent = go_container.
+*
+*  ENDIF.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module BLOCK_SCREEN OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE block_screen OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+*  save the data when and block the fields.
+  IF zps_woj_plan-rig_save_date IS NOT INITIAL
+    AND zps_woj_plan-rig_addsave_date IS NOT INITIAL.
+    LOOP AT SCREEN.
+      IF screen-group1 = 'RIG' OR screen-group1 = 'RG2'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+    ENDLOOP.
+
+  ELSEIF zps_woj_plan-rig_save_date IS NOT INITIAL.
+    LOOP AT SCREEN.
+      IF screen-group1 = 'RIG'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+    ENDLOOP.
+  ELSEIF zps_woj_plan-rig_addsave_date IS NOT INITIAL.
+    LOOP AT SCREEN.
+      IF screen-group1 = 'RG2'.
+        screen-input = 0.
+        MODIFY SCREEN.
+      ENDIF.
+    ENDLOOP.
+
+  ENDIF.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module F_LONG_TEXT OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE f_long_text OUTPUT.
+
+  DATA lv_ro_flag TYPE abap_bool.
+
+  " --- 1. Create container + editor only once ---
+  IF go_editor IS NOT BOUND.
+
+    CREATE OBJECT go_container
+      EXPORTING
+        container_name              = 'CC_TEXT'
+      EXCEPTIONS
+        cntl_error                  = 1
+        cntl_system_error           = 2
+        create_error                = 3
+        lifetime_error              = 4
+        lifetime_dynpro_dynpro_link = 5
+        OTHERS                      = 6.
+    IF sy-subrc <> 0.
+      MESSAGE |Custom control CC_TEXT could not be created (subrc { sy-subrc })| TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    CREATE OBJECT go_editor
+      EXPORTING
+        parent                     = go_container
+        wordwrap_mode              = cl_gui_textedit=>wordwrap_at_fixed_position
+        wordwrap_position          = 100
+        wordwrap_to_linebreak_mode = cl_gui_textedit=>false
+      EXCEPTIONS
+        OTHERS                     = 1.
+    IF sy-subrc <> 0.
+      MESSAGE 'Text editor could not be created' TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    go_editor->set_toolbar_mode( cl_gui_textedit=>false ).
+    go_editor->set_statusbar_mode( cl_gui_textedit=>false ).
+
+    CLEAR: gv_text_shown, gv_ro_set.
+  ENDIF.
+
+  " --- 2. Auto refresh when program field changed (e.g. fetched on 9000) ---
+  IF zps_woj_plan-job_detail_summ <> gv_text_shown OR gv_ro_set = abap_false.
+    DATA(lv_text) = CONV string( zps_woj_plan-job_detail_summ ).
+    go_editor->set_textstream(
+      EXPORTING text = lv_text
+      EXCEPTIONS OTHERS = 1 ).
+    gv_text_shown = zps_woj_plan-job_detail_summ.
+  ENDIF.
+
+  " --- 3. Read-only only for gv_operation = C / R / D ---
+  PERFORM f_is_display_mode CHANGING lv_ro_flag.
+
+  IF gv_ro_set = abap_false OR lv_ro_flag <> gv_ro_applied.
+    go_editor->set_readonly_mode(
+      EXPORTING readonly_mode = COND #( WHEN lv_ro_flag = abap_true
+                                        THEN cl_gui_textedit=>true
+                                        ELSE cl_gui_textedit=>false )
+      EXCEPTIONS OTHERS = 1 ).
+    gv_ro_applied = lv_ro_flag.
+    gv_ro_set     = abap_true.
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module PREFIX_ZONE OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE prefix_zone OUTPUT.
+
+  DATA: lt_parts  TYPE STANDARD TABLE OF string,
+        lv_part   TYPE string,
+        lv_full   TYPE string,
+        lv_pn     TYPE n LENGTH 1,
+        lv_pname  TYPE char10.
+  FIELD-SYMBOLS <lfs_tgt> TYPE any.
+
+  IF gv_gsc_prefilled = abap_false.
+    gv_gsc_prefilled = abap_true.
+
+    CLEAR: gsc1, gsc2, gsc3, gsc4, gsc5, gsc6, gsc7, gsc8.
+
+    IF zps_woj_plan-post_res_sub_layer IS NOT INITIAL.
+
+      lv_full = zps_woj_plan-post_res_sub_layer.
+
+      " A zone id may contain '+' without spaces (e.g. K-III+IV),
+      " so split ONLY at ' + ' (with spaces)
+      SPLIT lv_full AT gc_zone_sep INTO TABLE lt_parts.
+
+      LOOP AT lt_parts INTO lv_part.
+        IF sy-tabix > 8.
+          EXIT.
+        ENDIF.
+        lv_pn    = sy-tabix.
+        lv_pname = |GSC{ lv_pn }|.
+        ASSIGN (lv_pname) TO <lfs_tgt>.
+        IF sy-subrc = 0.
+          <lfs_tgt> = condense( lv_part ).
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+  ENDIF.
+
+ENDMODULE.
