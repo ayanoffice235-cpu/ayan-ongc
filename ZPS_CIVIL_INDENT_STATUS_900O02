@@ -1,0 +1,125 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_CIVIL_INDENT_STATUS_900O02.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Module STATUS_9004 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9004 OUTPUT.
+
+
+*skip if user is cps or SAP
+IF sy-uname(3) <> 'CPS'
+AND sy-uname(3) <> 'CAB'
+AND sy-uname <> 'SAP_AYAN'.
+* logic for handling submit buttonn by date and based on user
+  IF sy-uname = zpscivilindent-civil_rep. " start of if
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'CIVILSUBMIT'.
+        IF zpscivilindent-civil_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-cm_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'C&MSUBMIT'.
+        IF zpscivilindent-cm_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-laq_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'LAQSUBMIT'.
+        IF zpscivilindent-laq_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-log_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'LOGSUB'.
+        IF zpscivilindent-log_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-ggs_im_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'GGSSUBMIT'.
+        IF zpscivilindent-ggs_im_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-elec_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'ECSUBMIT'.
+        IF zpscivilindent-elec_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ELSEIF sy-uname = zpscivilindent-sst_rep.
+    LOOP AT SCREEN.
+      " Enable only Civil Submit button
+      IF screen-name = 'SSTSUBMIT'.
+        IF zpscivilindent-sst_rep_date IS INITIAL.
+          screen-input = 1.
+        ELSE.
+          screen-input = 0.
+        ENDIF.
+      ELSE.
+        " Disable all other fields/buttons
+        screen-input = 0.
+      ENDIF.
+      MODIFY SCREEN.
+    ENDLOOP.
+  ENDIF.  " end of if
+endif.
+
+ENDMODULE.

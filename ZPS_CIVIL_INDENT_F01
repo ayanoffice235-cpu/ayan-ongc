@@ -1,0 +1,1384 @@
+*&---------------------------------------------------------------------*
+*& Include          ZPS_CIVIL_INDENT_F01
+*&---------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Form Authorization_check
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+
+*1st Form Step
+FORM Authorization_check .
+  CALL FUNCTION 'AUTHORITY_CHECK_TCODE'
+    EXPORTING
+      tcode  = gv_tcode
+    EXCEPTIONS
+      ok     = 1
+      not_ok = 2
+      OTHERS = 3.
+
+  IF sy-subrc <> 1.
+    MESSAGE ID sy-msgid TYPE sy-msgty NUMBER sy-msgno
+            WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4.
+
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_well_indent
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_well_indent .
+*  fetch indent approval Data
+* check indent is approve or not
+  SELECT SINGLE indent_No from zpscivilindent
+    into @data(lv_check_indent)
+    WHERE indent_No = @zpscivilindent-indent_No.
+
+    if sy-subrc = 0.
+      if lv_check_indent is NOT INITIAL.
+        MESSAGE : 'This civil indent is Already created' TYPE 'E'.
+      endif.
+    endif.
+
+
+  SELECT SINGLE Indent_no , geo_wellno , wellid , req_rig_type
+    FROM zps_well_indent
+    INTO @DATA(ls_well_indent)
+    WHERE indent_no = @zpscivilindent-indent_no
+    AND zapprove = 'A'.
+
+  IF sy-subrc <> 0.
+    gv_indent_valid = abap_false.
+    MESSAGE : e004(zps_indent).
+  ELSE.
+*    assign rig and rig type
+    zpscivilindent-geo_wellno = ls_well_indent-geo_wellno.
+    zpscivilindent-wellid = ls_well_indent-wellid.
+    zpscivilindent-req_rig_type = ls_well_indent-req_rig_type.
+*  zpscivilindent-BUKRS = ls_well_indent-bukrs.
+
+*  Fetch GGS and GGS DESC.
+*Fetch well connected or not.
+
+    SELECT
+      wl_no, WC_no,
+      eff_from_dt ,
+      eff_to_dt ,
+      prd_mth_cd,
+      status_cd
+      FROM oiu_pr_wcvd
+      WHERE wl_no     = @zpscivilindent-geo_wellno
+      INTO TABLE @DATA(lt_Prod_wcvd).
+*
+    IF sy-subrc = 0.
+
+      SORT lt_Prod_wcvd BY  eff_to_dt DESCENDING.
+      READ TABLE Lt_prod_wcvd INTO DATA(ls_prod_wcvd) INDEX 1.
+      IF sy-subrc = 0.
+        DATA(lv_well_comple_num)  = ls_prod_wcvd-wc_no.
+
+        SELECT wl_no , wc_no ,  pf_no
+          FROM oiu_PR_WC
+         INTO TABLE @DATA(lt_oiu_pr_wc)
+         WHERE wl_no = @zpscivilindent-geo_wellno AND wc_no = @lv_well_comple_num.
+*
+*****************************************************************
+        IF sy-subrc = 0.
+          SORT lt_oiu_pr_wc  DESCENDING.
+          READ TABLE lt_oiu_pr_wc INTO DATA(ls_oiu_pr_wc) INDEX 1.
+          IF sy-subrc = 0.
+            zpscivilindent-ggs = ls_oiu_pr_wc-pf_no.  "GGS no
+
+            SELECT SINGLE  pf_no , pf_name
+              FROM oiu_PR_PF
+             INTO @DATA(lv_pf)
+            WHERE pf_no = @zpscivilindent-ggs.
+
+            IF sy-subrc = 0.
+              zpscivilindent-ggs_desc = lv_pf-pf_name.
+            ENDIF.
+
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+
+    gv_indent_valid = abap_true.
+
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Authorization_check_role
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Authorization_check_role .
+*  check role of who is defining MDT person
+
+
+  Gv_role = |C:POS_L3_AS_{ Gv_bukrs }|.
+
+  IF sy-uname NP 'CPS_*'.
+    " CPS user ka logic
+
+    SELECT SINGLE agr_name
+      FROM agr_users
+      INTO @DATA(lv_agr_name)
+      WHERE uname    = @sy-uname
+        AND agr_name = @Gv_role
+        AND from_dat <= @sy-datum
+        AND to_dat   >= @sy-datum.
+
+    IF sy-subrc <> 0.
+      " Role not assigned / expired
+      MESSAGE |User does not have valid role { Gv_role }| TYPE 'E'.
+    ENDIF.
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_get_cpfid
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_get_cpfid .
+*  get CPF ID if available
+*  fetch bukrs of current user
+
+
+
+
+
+  DATA: lv_from_date TYPE sy-datum.
+
+
+  lv_from_date = sy-datum - 30.
+
+  SELECT mdt_head
+    FROM zpscivilmember
+    INTO @DATA(lv_mdthead)
+      UP TO 1 ROWS
+    WHERE bukrs = @gv_bukrs
+      AND cdate  >= @lv_from_date
+    AND mdt_head <> @space
+    ORDER BY cdate DESCENDING , indent_no DESCENDING.
+  ENDSELECT.
+
+  IF sy-subrc = 0.
+    zpscivilmember-mdt_head = lv_mdthead.
+    zpscivilmember-bukrs = gv_bukrs.
+*      ZPSCIVILMEMBER-cname = GV_NAME.
+
+  ELSE.
+
+    MESSAGE 'No MDT Head was found. Please enter the MDT Head manually.' TYPE 'S' DISPLAY LIKE 'I'.
+
+  ENDIF.
+
+
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fill_civilmember
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fill_civilmember .
+*  IF zpscivilmember-mdt_head IS INITIAL.
+*    MESSAGE : 'Head of MDT is Required' TYPE 'E'.
+*  ENDIF.
+*
+*
+*  if sy-uname NP 'CPS_*'.
+*
+*  SELECT SINGLE eNAME
+*        FROM pa0001
+*    INTO @gsc_HEADmdt
+*    WHERE pernr = @zpscivilmember-mdt_head.
+*
+*  IF sy-subrc <> 0.
+*    MESSAGE : 'Name not found' TYPE 'I'.
+*  ENDIF.
+*
+*  zpscivilmember-bukrs = gv_bukrs.
+*  zpscivilmember-cdate = sy-datum.
+*  zpscivilmember-cname = sy-uname.
+*
+*
+*
+*  INSERT zpscivilmember FROM zpscivilmember.
+*
+*  IF sy-subrc = 0.
+*    COMMIT WORK.
+*    MESSAGE 'Record saved successfully' TYPE 'S'.
+*  ELSE.
+*    ROLLBACK WORK.
+*    MESSAGE 'Error while saving record' TYPE 'E'.
+*  ENDIF.
+*
+*  CLEAR : zpscivilmember-indent_no,zpscivilmember-mdt_head , gsc_headmdt.
+*
+* endif.
+
+*  check checbox
+  IF gsc_rd1 = 'X' AND gsc_rd2 = 'X'.
+    MESSAGE : 'Please untick any one of checkbox ' TYPE 'E'.
+  ENDIF.
+
+
+
+* if table control is not emply without select any record try to submit
+  IF gt_headmdt IS NOT INITIAL.
+    CLEAR gs_headmdt.
+    READ TABLE gt_headmdt INTO gs_headmdt WITH KEY sel = 'X'.
+    IF sy-subrc <> 0.
+      MESSAGE : 'Select at Least one record' TYPE 'I'.
+      RETURN.
+    ENDIF.
+  ENDIF.
+
+
+**  fill civil member structure
+*    if check box select Joint inspection
+  IF gsc_rd1 = 'X'.
+    IF zpscivilmember-mdt_head IS INITIAL.
+      MESSAGE : 'Head of MDT is Required' TYPE 'E'.
+    ENDIF.
+
+    CLEAR :  gs_headmdt.
+    LOOP AT gt_headmdt INTO gs_headmdt WHERE sel = 'X'.
+      zpscivilmember-indent_no = gs_headmdt-indent_no.
+      zpscivilmember-mdt_head = zpscivilmember-mdt_head.
+      zpscivilmember-geo_wellno = gs_headmdt-geo_wellno.
+      zpscivilmember-ji_required = 'X'.
+      zpscivilmember-cdate  = sy-datum.
+      zpscivilmember-cname = sy-uname.
+
+      INSERT zpscivilmember FROM zpscivilmember.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+        MESSAGE 'Record saved successfully' TYPE 'S'.
+        DELETE gt_headmdt WHERE indent_no = gs_headmdt-indent_no.
+      ELSE.
+        ROLLBACK WORK.
+        MESSAGE 'Error while saving record' TYPE 'E'.
+      ENDIF.
+    ENDLOOP.
+
+* if check box tick
+
+  ELSEIF gsc_rd2 = 'X'.
+    CLEAR zpscivilmember-ji_required.
+    IF zpscivilmember-wellsid IS INITIAL.
+      MESSAGE : 'Well service CPF  is Required' TYPE 'E'.
+    ENDIF.
+    CLEAR : gs_headmdt.
+
+    LOOP AT gt_headmdt INTO gs_headmdt WHERE sel = 'X'.
+      zpscivilmember-indent_no = gs_headmdt-indent_no.
+      zpscivilmember-wellsid = zpscivilmember-wellsid.
+      zpscivilmember-geo_wellno = gs_headmdt-geo_wellno.
+      zpscivilmember-cdate  = sy-datum.
+      zpscivilmember-cname = sy-uname.
+      INSERT zpscivilmember FROM zpscivilmember.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+        MESSAGE 'Record saved successfully' TYPE 'S'.
+        DELETE gt_headmdt WHERE indent_no = gs_headmdt-indent_no.
+      ELSE.
+        ROLLBACK WORK.
+        MESSAGE 'Error while saving record' TYPE 'E'.
+      ENDIF.
+    ENDLOOP.
+  ELSE.
+    MESSAGE : 'Please Select Any one Check box ' TYPE 'E'.
+
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fill_name
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fill_name .
+  IF zpscivilmember-mdt_head IS NOT INITIAL.
+    SELECT SINGLE pernr , ename
+         FROM pa0001
+     INTO @DATA(LS_pa0001)
+     WHERE pernr = @zpscivilmember-mdt_head.
+
+    IF sy-subrc = 0.
+      gsc_headmdt = LS_pa0001-ename.
+    ELSE.
+      MESSAGE : 'Not Valid CPF ID' TYPE 'E'.
+    ENDIF.
+  ELSE.
+    gsc_headmdt = ''.
+  ENDIF.
+
+
+  IF zpscivilmember-wellsid IS NOT INITIAL.
+    SELECT SINGLE pernr , ename
+         FROM pa0001
+     INTO @DATA(LS_pa0001_WELL)
+     WHERE pernr = @zpscivilmember-wellsid.
+
+    IF sy-subrc = 0.
+      gsc_wellservices = LS_pa0001_WELL-ename.
+    ELSE.
+      MESSAGE : 'Not Valid CPF ID' TYPE 'E'.
+    ENDIF.
+  ELSE.
+    gsc_wellservices = ''.
+  ENDIF.
+
+  CLEAR :ok_code , sy-ucomm.
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Get_bukrs_name
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Get_bukrs_name .
+
+  IF sy-uname NP 'CPS_*'.
+    " CPS user ka logic
+
+    IF sy-uname CO '0123456789'.
+      MESSAGE : 'You are not valid user' TYPE 'E'.
+    ENDIF.
+
+    SELECT SINGLE bukrs , ename FROM
+    pa0001
+    INTO @DATA(ls_pa0001)
+    WHERE pernr = @sy-uname .
+
+
+    IF sy-subrc <> 0.
+      MESSAGE : 'You are not valid user' TYPE 'E'.
+    ENDIF.
+
+    Gv_BUKRS = ls_pa0001-bukrs.
+    gv_name = ls_pa0001-ename.
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_indentlist
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_indentlist .
+*Fetch the indent record that has already been approved and exclue that already process.
+  SELECT indent_No , geo_wellno ,  exp_oil_rate AS Expected_oilGain  , primary_job AS Primary_objective, approve_date AS Recieve_date
+    FROM zps_well_indent AS wi
+    INTO CORRESPONDING FIELDS OF TABLE @gt_headmdt
+    WHERE wi~zapprove = 'A'
+      AND NOT EXISTS (
+        SELECT *
+          FROM zpscivilmember AS cm
+          WHERE cm~indent_no = wi~indent_no
+      ).
+
+  IF sy-subrc = 0.
+    LOOP AT gt_headmdt ASSIGNING FIELD-SYMBOL(<fs_headmdt>).
+      <fs_headmdt>-status = 'Pending'.
+    ENDLOOP.
+
+
+    SORT GT_headMDT BY indent_No  recieve_date ASCENDING.
+
+
+  ENDIF.
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_get_cpfidWELL
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_get_cpfidWELL .
+
+  DATA: lv_from_date TYPE sy-datum.
+
+
+  lv_from_date = sy-datum - 30.
+
+  SELECT wellSID
+    FROM zpscivilmember
+    INTO @DATA(lv_wellSID)
+      UP TO 1 ROWS
+    WHERE bukrs = @gv_bukrs
+      AND cdate  >= @lv_from_date
+      AND wellsid <> @space
+    ORDER BY cdate DESCENDING, indent_no DESCENDING.
+  ENDSELECT.
+
+  IF sy-subrc = 0.
+    zpscivilmember-wellsid = lv_wellSID.
+    zpscivilmember-bukrs = gv_bukrs.
+*      ZPSCIVILMEMBER-cname = GV_NAME.
+
+  ELSE.
+
+    MESSAGE 'No Well Services was found. Please enter the Well Services CPF manually.' TYPE 'S' DISPLAY LIKE 'I'.
+
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_memberdata
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_memberdata .
+*  fetch data from zpscivilmember for fill all member record
+  IF GT_civilmember IS INITIAL.
+    SELECT Indent_No , Geo_wellno, mdt_head  AS head_mdt ,wellsid AS well_service, cdate
+      FROM zpscivilmember
+      INTO CORRESPONDING FIELDS OF TABLE @gt_civilmember
+      WHERE ji_required = 'X'
+      AND civil_rep = ''
+      AND cm_rep = ''
+      AND  log_rep = ''
+      AND laq_rep = ''
+      AND ggs_im_rep = ''
+      AND elec_rep  = ''
+      AND  sst_rep = ''.
+
+    IF sy-subrc = 0.
+
+      LOOP AT gt_civilmember ASSIGNING <FS_Civilmember>.
+        <FS_Civilmember>-status = 'Pending'.
+      ENDLOOP.
+
+    ENDIF.
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form auth_check_member
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM auth_check_member .
+  IF sy-uname(3) = 'CAB' OR sy-uname(3) = 'CPS' OR sy-uname = 'SAP_AYAN'.
+    RETURN.
+  ENDIF.
+
+  SELECT SINGLE mdt_head
+    FROM zpscivilmember
+    INTO @DATA(lv_headmdt)
+    WHERE bukrs = @gv_bukrs.
+
+  IF sy-subrc <> 0.
+    MESSAGE : 'You are not authoriz to define member You are not head of MDT' TYPE 'E'.
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fill_MemberName
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fill_MemberName .
+
+
+  DATA: lt_pernr TYPE RANGE OF pa0002-pernr,
+        lt_emp   TYPE TABLE OF pa0002,
+        ls_emp   TYPE pa0002.
+
+  IF zpscivilmember-civil_rep <> gv_old_civil
+  OR zpscivilmember-cm_rep    <> gv_old_cm
+  OR zpscivilmember-log_rep   <> gv_old_log
+  OR zpscivilmember-laq_rep   <> gv_old_laq
+  OR zpscivilmember-ggs_im_rep <> gv_old_ggs
+  OR zpscivilmember-elec_rep  <> gv_old_elec
+  OR zpscivilmember-sst_rep   <> gv_old_sst
+  OR zpscivilmember-wellsid   <> GV_old_well.
+
+    CLEAR gt_employee.
+    "--------------------------------------------------------
+    " Build PERNR range
+    "--------------------------------------------------------
+
+    IF zpscivilmember-wellsid IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-wellsid
+      ) TO lt_pernr.
+    ENDIF.
+
+
+    IF zpscivilmember-civil_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-civil_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-cm_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-cm_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-log_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-log_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-laq_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-laq_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-ggs_im_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-ggs_im_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-elec_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-elec_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+    IF zpscivilmember-sst_rep IS NOT INITIAL.
+      APPEND VALUE #(
+        sign   = 'I'
+        option = 'EQ'
+        low    = zpscivilmember-sst_rep
+      ) TO lt_pernr.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " ONE SELECT for all employees
+    "--------------------------------------------------------
+
+    IF lt_pernr IS NOT INITIAL.
+
+      SELECT pernr,
+             vorna,
+             nachn
+        FROM pa0002
+        INTO CORRESPONDING FIELDS OF TABLE @lt_emp
+        WHERE pernr IN @lt_pernr
+          AND begda <= @sy-datum
+          AND endda >= @sy-datum.
+
+      LOOP AT lt_emp INTO ls_emp.
+
+        INSERT VALUE #(
+          pernr = ls_emp-pernr
+          name  = |{ ls_emp-vorna } { ls_emp-nachn }|
+        ) INTO TABLE gt_employee.
+
+      ENDLOOP.
+
+    ENDIF.
+
+
+
+    "--------------------------------------------------------
+    " well
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-wellsid
+      INTO DATA(ls_well).
+
+    IF sy-subrc = 0.
+      gsc_wellservices = ls_well-name.
+    ELSE.
+      CLEAR gsc_wellservices.
+    ENDIF.
+
+    "--------------------------------------------------------
+    " Civil
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-civil_rep
+      INTO DATA(ls_civil).
+
+    IF sy-subrc = 0.
+      GSC_civilname = ls_civil-name.
+    ELSE.
+      CLEAR GSC_civilname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " C&M
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-cm_rep
+      INTO DATA(ls_cm).
+
+    IF sy-subrc = 0.
+      GSC_CMname = ls_cm-name.
+    ELSE.
+      CLEAR GSC_CMname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " Logistics
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-log_rep
+      INTO DATA(ls_log).
+
+    IF sy-subrc = 0.
+      GSC_logisticsname = ls_log-name.
+    ELSE.
+      CLEAR GSC_logisticsname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " LAQ
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-laq_rep
+      INTO DATA(ls_laq).
+
+    IF sy-subrc = 0.
+      GSC_laqname = ls_laq-name.
+    ELSE.
+      CLEAR GSC_laqname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " GGS IM
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-ggs_im_rep
+      INTO DATA(ls_ggs).
+
+    IF sy-subrc = 0.
+      GSC_ggsimname = ls_ggs-name.
+    ELSE.
+      CLEAR GSC_ggsimname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " Electrical
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-elec_rep
+      INTO DATA(ls_elec).
+
+    IF sy-subrc = 0.
+      GSC_electricalname = ls_elec-name.
+    ELSE.
+      CLEAR GSC_electricalname.
+    ENDIF.
+
+
+    "--------------------------------------------------------
+    " SST
+    "--------------------------------------------------------
+    READ TABLE gt_employee
+      WITH TABLE KEY pernr = zpscivilmember-sst_rep
+      INTO DATA(ls_sst).
+
+    IF sy-subrc = 0.
+      GSC_sstname = ls_sst-name.
+    ELSE.
+      CLEAR GSC_sstname.
+    ENDIF.
+
+    "--------------------------------------------------------
+    " Save current PERNRs
+    "--------------------------------------------------------
+
+    gv_old_civil = zpscivilmember-civil_rep.
+    gv_old_cm    = zpscivilmember-cm_rep.
+    gv_old_log   = zpscivilmember-log_rep.
+    gv_old_laq   = zpscivilmember-laq_rep.
+    gv_old_ggs   = zpscivilmember-ggs_im_rep.
+    gv_old_elec  = zpscivilmember-elec_rep.
+    gv_old_sst   = zpscivilmember-sst_rep.
+    gv_old_well   = zpscivilmember-wellsid.
+
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SELECT_DESELECT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM select_deselect .
+
+  LOOP AT GT_civilmember ASSIGNING <FS_Civilmember> WHERE sel = 'X'.
+    <FS_Civilmember>-sel = ''.
+  ENDLOOP.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form update_civilmember
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM update_civilmember .
+*  update record into zpscivilmember.
+
+  READ TABLE GT_civilmember INTO gs_civilmember WITH KEY sel = 'X'.
+  IF sy-subrc <> 0.
+    MESSAGE : 'Please Select At least One record' TYPE 'I'.
+    CLEAR :sy-ucomm , ok_code.
+    RETURN.
+  ELSE.
+    IF zpscivilmember-civil_rep IS INITIAL
+    AND zpscivilmember-cm_rep IS INITIAL
+    AND zpscivilmember-log_rep IS INITIAL
+    AND zpscivilmember-laq_rep IS INITIAL
+    AND zpscivilmember-ggs_im_rep IS INITIAL
+    AND zpscivilmember-elec_rep IS INITIAL
+    AND zpscivilmember-sst_rep IS INITIAL.
+
+      MESSAGE 'Please enter MDT member IDs' TYPE 'E'.
+
+    ENDIF.
+
+*    CLEAR gs_civilmember.
+    LOOP AT gt_civilmember INTO gs_civilmember  WHERE sel = 'X'.
+
+      UPDATE zpscivilmember
+         SET civil_rep          = @zpscivilmember-civil_rep,
+             cm_rep             = @zpscivilmember-cm_rep,
+             log_rep            = @zpscivilmember-log_rep,
+             laq_rep            = @zpscivilmember-laq_rep,
+             ggs_im_rep         = @zpscivilmember-ggs_im_rep,
+             elec_rep           = @zpscivilmember-elec_rep,
+             sst_rep            = @zpscivilmember-sst_rep,
+             wellsid            = @zpscivilmember-wellsid
+
+       WHERE indent_no = @gs_civilmember-indent_no.
+      IF sy-subrc = 0.
+        COMMIT WORK AND WAIT.
+        MESSAGE 'Record updated successfully' TYPE 'S'.
+        DELETE gt_civilmember WHERE indent_no = gs_civilmember-indent_no.
+      ELSE.
+        MESSAGE 'Record not found or update failed' TYPE 'E'.
+      ENDIF.
+
+
+    ENDLOOP.
+
+
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Select_All_record
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Select_All_record .
+  LOOP AT GT_civilmember ASSIGNING <FS_Civilmember> WHERE sel <> 'X'.
+    <FS_Civilmember>-sel = 'X'.
+  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Select_all_headMDT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Select_all_headMDT .
+  LOOP AT gt_headmdt ASSIGNING <fs_headmdt> WHERE sel <> 'X'.
+    <fs_headmdt>-sel = 'X'.
+  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form deselect_all_headmdt
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM deselect_all_headmdt .
+  LOOP AT gt_headmdt ASSIGNING <fs_headmdt> WHERE sel = 'X'.
+    <fs_headmdt>-sel = ''.
+  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Auth_civilindent
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Auth_civilindent .
+  IF sy-uname(3) = 'CAB' OR sy-uname(3) = 'CPS' OR sy-uname = 'SAP_AYAN'.
+    RETURN.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form clear_pre_value
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM clear_pre_value .
+  CLEAR :gsc_rd2 , gsc_wellservices , zpscivilmember-wellsid.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form clear_JI_value
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM clear_JI_value .
+  CLEAR : gsc_rd1, gsc_headmdt , zpscivilmember-ji_required, zpscivilmember-mdt_head.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Clear_workarea
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Clear_workarea .
+  CLEAR : zpscivilindent , gv_indent_valid.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_UPLOAD_DOCUMMENT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_UPLOAD_DOCUMMENT .
+* BROWSE AND UPLOAD DOCUMENT
+  DATA: lt_files TYPE filetable,
+        lv_rc    TYPE i,
+        lt_bin   TYPE STANDARD TABLE OF x255.
+
+  TYPES: BEGIN OF ty_doc_payload,
+           file_name    TYPE string,
+           mime_type    TYPE string,
+           file_size    TYPE i,
+           file_content TYPE string,   " Base64 encoded content
+           upload_date  TYPE string,
+           upload_time  TYPE string,
+         END OF ty_doc_payload.
+*         lv_base64  type string.
+  DATA : lv_xstring     TYPE xstring,
+         lv_base64      TYPE string,
+         lv_json        TYPE string,
+         lv_filename    TYPE string,
+         lv_extension   TYPE string,
+         lv_filelength  TYPE i,
+         lt_bin_data    TYPE solix_tab,
+         ls_payload     TYPE ty_doc_payload,
+         lv_response    TYPE string,
+         lv_status_code TYPE i,
+         lv_reason      TYPE string,
+         lv_rev         TYPE string,
+         lv_ext_rev     TYPE string.
+
+  cl_gui_frontend_services=>file_open_dialog(
+    CHANGING file_table = lt_files
+             rc         = lv_rc
+    EXCEPTIONS OTHERS = 1 ).
+
+  CHECK lines( lt_files ) > 0.
+  gv_filename = lt_files[ 1 ]-filename.
+
+  cl_gui_frontend_services=>gui_upload(
+    EXPORTING filename   = gv_filename
+              filetype   = 'BIN'
+    IMPORTING filelength = gv_filelen
+    CHANGING  data_tab   = lt_bin ).
+
+  CALL FUNCTION 'SCMS_BINARY_TO_XSTRING'
+    EXPORTING
+      input_length = gv_filelen
+    IMPORTING
+      buffer       = gv_xstring
+    TABLES
+      binary_tab   = lt_bin.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'XSTRING conversion failed' TYPE 'E'.
+    RETURN.
+  ENDIF.
+
+*-------------------- STEP 3: XSTRING encode into base64--------------------
+  lv_base64 = cl_http_utility=>encode_x_base64( gv_xstring ).
+  lv_rev     = reverse( gv_filename ).
+
+  TRY.
+      lv_ext_rev = substring_before( val = lv_rev sub = '.' ).
+    CATCH cx_sy_strg_par_val.
+      lv_ext_rev = ''.
+  ENDTRY.
+
+  lv_extension = to_upper( reverse( lv_ext_rev ) ).
+*-------------------- STEP 4: MIME type  determine by extension --------------------
+*  lv_extension = to_upper( substring_after( val = lv_rev  sub = '.' ) ).
+
+  DATA(lv_mime_type) = SWITCH string( lv_extension
+                          WHEN 'PDF'  THEN 'application/pdf'
+                          WHEN 'JPG'  THEN 'image/jpeg'
+                          WHEN 'JPEG' THEN 'image/jpeg'
+                          WHEN 'PNG'  THEN 'image/png'
+                          WHEN 'GIF'  THEN 'image/gif'
+                          WHEN 'BMP'  THEN 'image/bmp'
+                          WHEN 'TIF'  THEN 'image/tiff'
+                          WHEN 'TIFF' THEN 'image/tiff'
+                          WHEN 'DOC'  THEN 'application/msword'
+                          WHEN 'DOCX' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                          WHEN 'XLS'  THEN 'application/vnd.ms-excel'
+                          WHEN 'XLSX' THEN 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                          WHEN 'PPT'  THEN 'application/vnd.ms-powerpoint'
+                          WHEN 'PPTX' THEN 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                          WHEN 'TXT'  THEN 'text/plain'
+                          ELSE             'application/octet-stream' ).
+
+  ls_payload-file_name    = gv_filename.
+  ls_payload-mime_type    = lv_mime_type.
+  ls_payload-file_size    = gv_filelen.
+  ls_payload-file_content = lv_base64.
+  ls_payload-upload_date  = sy-datum.
+  ls_payload-upload_time  = sy-uzeit.
+
+* JSON WE GOT
+  lv_json = /ui2/cl_json=>serialize(
+            data        = ls_payload
+            compress    = abap_true
+            pretty_name = /ui2/cl_json=>pretty_mode-camel_case ).
+
+
+  CLEAR gs_indent_store.
+
+  IF lv_mime_type IS NOT INITIAL.
+    gs_indent_store-mime_type = lv_mime_type.
+  ENDIF.
+  IF lv_json IS NOT INITIAL.
+    gs_indent_store-json_content  = lv_json.
+  ENDIF.
+
+*******************check logic
+  IF gv_operation <> 'C'  AND zpscivilindent-doc_id IS NOT INITIAL.
+    gs_indent_store-doc_id      = zpscivilindent-doc_id.
+  ELSE.
+*    gs_indent_store-doc_id      = cl_system_uuid=>create_uuid_x16_static( ).
+    IF gv_docid_gen1 IS INITIAL.
+
+      "  Generate next Indent Number only once per Create session
+      SELECT MAX( doc_id )
+        INTO @DATA(gv_docid)
+        FROM zps_indent_store.
+
+
+      gv_docid = COND #( WHEN gv_docid IS INITIAL THEN 1
+                        ELSE gv_docid + 1 ).
+
+      gs_indent_store-doc_id = gv_docid.
+      gv_docid_gen1  = 'X'.
+    ENDIF.
+**********************End logic
+
+
+    gv_current_doc =   gs_indent_store-doc_id .
+    CLEAR zpscivilindent-doc_id.
+    zpscivilindent-doc_id = gs_indent_store-doc_id.
+  ENDIF.
+
+
+  gs_indent_store-indent_no = zpscivilindent-indent_no.
+  gs_indent_store-geo_wellno  = zpscivilindent-geo_wellno.
+  gs_indent_store-file_name   = gv_filename.
+  gs_indent_store-doc_content = gv_xstring.
+  gs_indent_store-file_size   = gv_filelen.
+  gs_indent_store-status      = 'P'.
+  gs_indent_store-created_by  = sy-uname.
+  gs_indent_store-indent_type = 'CIVIL'.
+  gs_indent_store-doc_stage = ''.
+  GET TIME STAMP FIELD gs_indent_store-created_at.
+  GSC_Uploaded  = abap_true.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form f_DOWNLOAD_DOCUMENT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM f_DOWNLOAD_DOCUMENT .
+
+*  download document
+  DATA: lv_xstring  TYPE xstring,
+        lv_filename TYPE string,
+        lv_fullpath TYPE string,
+        lv_filesize TYPE i,
+        lv_path     TYPE string,
+        lv_action   TYPE i,
+        lt_bin      TYPE STANDARD TABLE OF x255.
+
+  IF GV_current_doc IS NOT INITIAL.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+    SELECT SINGLE doc_content
+                  file_name
+                  file_size
+    INTO (lv_xstring,
+          lv_filename,
+          lv_filesize)
+    FROM zps_indent_store
+    WHERE doc_id = gv_current_doc.
+
+    IF sy-subrc <> 0.
+      MESSAGE 'No document found Not saved Yet' TYPE 'E' DISPLAY LIKE 'I'.
+
+    ENDIF.
+
+
+  ELSE.
+    IF gv_operation <> 'C'.
+*-----------------------------------------------------------------------
+* Read document from DB
+*-----------------------------------------------------------------------
+      SELECT SINGLE doc_content
+                     file_name
+                     file_size
+       INTO (lv_xstring,
+             lv_filename,
+             lv_filesize)
+       FROM zps_indent_store
+       WHERE GEO_wellNo = zpscivilindent-geo_wellno
+         AND indent_no = zpscivilindent-indent_no
+        AND indent_type = 'CIVIL'.
+
+      IF sy-subrc <> 0.
+        MESSAGE 'No document found Not saved Yet' TYPE 'I'.
+        RETURN.
+      ENDIF.
+
+    ENDIF.
+  ENDIF.
+*-----------------------------------------------------------------------
+* Convert XSTRING # Binary table
+*-----------------------------------------------------------------------
+  CALL FUNCTION 'SCMS_XSTRING_TO_BINARY'
+    EXPORTING
+      buffer     = lv_xstring
+    TABLES
+      binary_tab = lt_bin
+    EXCEPTIONS
+      failed     = 1
+      OTHERS     = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error converting document' TYPE 'E'.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Let user choose save location
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>file_save_dialog(
+    EXPORTING
+      default_file_name = lv_filename
+    CHANGING
+      filename          = lv_filename
+      path               = lv_path
+      fullpath           = lv_fullpath
+      user_action        = lv_action
+    EXCEPTIONS
+      OTHERS             = 1 ).
+
+  IF lv_action <> cl_gui_frontend_services=>action_ok.
+    MESSAGE 'Download cancelled' TYPE 'I'.
+    RETURN.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Download file
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>gui_download(
+    EXPORTING
+      filename     = lv_fullpath
+      filetype     = 'BIN'
+      bin_filesize = lv_filesize
+    CHANGING
+      data_tab     = lt_bin
+    EXCEPTIONS
+      file_write_error = 1
+      no_batch         = 2
+      gui_refuse_filetransfer = 3
+      invalid_type     = 4
+      OTHERS           = 5 ).
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error downloading file' TYPE 'E'.
+  ENDIF.
+
+*-----------------------------------------------------------------------
+* Open file automatically
+*-----------------------------------------------------------------------
+  cl_gui_frontend_services=>execute(
+    EXPORTING
+      document = lv_fullpath
+    EXCEPTIONS
+      OTHERS   = 1 ).
+
+  IF sy-subrc = 0.
+    MESSAGE 'Document opened successfully' TYPE 'S'.
+  ELSE.
+    MESSAGE 'Document downloaded but could not be opened' TYPE 'W'.
+  ENDIF.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Submit_indent_Data
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Submit_indent_Data .
+* Fill all members and civil data.
+  IF gsc_uploaded IS INITIAL.
+    MESSAGE : 'Document Upload is mandatory' TYPE 'E'.
+  ENDIF.
+
+*  submit indent
+  zpscivilindent-zapprove = 'SUBMIT'.
+
+  IF GV_operation = 'C'.
+    zpscivilindent-cdate = sy-datum.
+    zpscivilindent-cname = sy-uname.
+    zpscivilindent-laeda = sy-datum.
+    zpscivilindent-aenam = sy-uname.
+
+  ELSEIF GV_operation = 'U'.
+    zpscivilindent-laeda = sy-datum.
+    zpscivilindent-aenam = sy-uname.
+  ENDIF.
+
+  MODIFY zpscivilindent FROM zpscivilindent.
+  IF sy-subrc = 0.
+    COMMIT WORK.
+* Update the document also
+    MODIFY zps_indent_store FROM  gs_indent_store.
+
+    IF sy-subrc = 0.
+      COMMIT WORK.
+      MESSAGE 'Civil document uploaded successfully' TYPE 'S'.
+      LEAVE TO SCREEN 0.
+
+
+    ELSE.
+      ROLLBACK WORK.
+      MESSAGE 'Civil document upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+
+  ELSE.
+    MESSAGE : 'Submit civil indent failed ' TYPE 'E'.
+    ROLLBACK WORK.
+  ENDIF.
+
+
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Assign_memberData
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Assign_memberData .
+
+  SELECT SINGLE * FROM zpscivilmember
+    INTO @DATA(ls_civilmember)
+    WHERE Indent_no = @zpscivilindent-indent_no.
+
+  IF sy-subrc = 0.
+    zpscivilindent-civil_rep = ls_civilmember-civil_rep.
+    zpscivilindent-cm_rep = ls_civilmember-cm_rep.
+    zpscivilindent-elec_rep = ls_civilmember-elec_rep.
+    zpscivilindent-sst_rep = ls_civilmember-sst_rep.
+    zpscivilindent-log_rep = ls_civilmember-log_rep.
+    zpscivilindent-laq_rep = ls_civilmember-laq_rep.
+    zpscivilindent-ggs_im_rep = ls_civilmember-ggs_im_rep.
+    zpscivilindent-ji_required = ls_civilmember-ji_required.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form SAVE_CIVILINDENT
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM save_civilindent .
+  IF gsc_uploaded IS INITIAL.
+    MESSAGE : 'Document Upload is mandatory' TYPE 'E'.
+  ENDIF.
+
+*  submit indent
+  zpscivilindent-zapprove = 'DRAFT'.
+
+  IF GV_operation = 'C'.
+    zpscivilindent-cdate = sy-datum.
+    zpscivilindent-cname = sy-uname.
+    zpscivilindent-laeda = sy-datum.
+    zpscivilindent-aenam = sy-uname.
+
+  ELSEIF GV_operation = 'U'.
+    zpscivilindent-laeda = sy-datum.
+    zpscivilindent-aenam = sy-uname.
+  ENDIF.
+
+  MODIFY zpscivilindent FROM zpscivilindent.
+  IF sy-subrc = 0.
+    COMMIT WORK.
+* Update the document also
+    MODIFY zps_indent_store FROM  gs_indent_store.
+
+    IF sy-subrc = 0.
+      COMMIT WORK.
+      MESSAGE 'Civil document uploaded successfully' TYPE 'S'.
+      LEAVE TO SCREEN 0.
+
+    ELSE.
+      ROLLBACK WORK.
+      MESSAGE 'Civil document upload failed' TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+
+  ELSE.
+    MESSAGE : 'Submit civil indent failed ' TYPE 'E'.
+    ROLLBACK WORK.
+  ENDIF.
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form Fetch_civil_data
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM Fetch_civil_data .
+
+  SELECT SINGLE * from zpscivilindent
+    into zpscivilindent
+  WHERE indent_no = zpscivilindent-indent_no.
+
+  if sy-subrc <> 0.
+    MESSAGE : 'Civil Indent Not Found' TYPE 'E'.
+  ELSE.
+    if zpscivilindent-doc_id is NOT INITIAL.
+      GSC_UPLOADED = ABAP_TRUE.
+    endif.
+     gv_indent_valid = abap_true.
+  Endif.
+
+ENDFORM.

@@ -1,0 +1,172 @@
+* 8000 sCREEN FLOW LOGIC START
+
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_8000.
+*
+PROCESS AFTER INPUT.
+ MODULE USER_COMMAND_8000.
+
+* 8000 sCREEN FLOW LOGIC END
+
+* 8001 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+*&SPWIZARD: PBO FLOW LOGIC FOR TABLECONTROL 'TC_LISTINDENT'
+  MODULE TC_LISTINDENT_CHANGE_TC_ATTR.
+*&SPWIZARD: MODULE TC_LISTINDENT_CHANGE_COL_ATTR.
+  LOOP AT   GT_HEADMDT
+       INTO GS_HEADMDT
+       WITH CONTROL TC_LISTINDENT
+       CURSOR TC_LISTINDENT-CURRENT_LINE.
+    MODULE TC_LISTINDENT_GET_LINES.
+*&SPWIZARD:   MODULE TC_LISTINDENT_CHANGE_FIELD_ATTR
+  ENDLOOP.
+
+  MODULE status_8001.
+*
+PROCESS AFTER INPUT.
+*&SPWIZARD: PAI FLOW LOGIC FOR TABLECONTROL 'TC_LISTINDENT'
+  LOOP AT GT_HEADMDT.
+    CHAIN.
+      FIELD GS_HEADMDT-SEL.
+      FIELD GS_HEADMDT-INDENT_NO.
+      FIELD GS_HEADMDT-GEO_WELLNO.
+      FIELD GS_HEADMDT-PRIMARY_OBJECTIVE.
+      FIELD GS_HEADMDT-EXPECTED_OILGAIN.
+      FIELD GS_HEADMDT-RECIEVE_DATE.
+      FIELD GS_HEADMDT-STATUS.
+      MODULE TC_LISTINDENT_MODIFY ON CHAIN-REQUEST.
+    endchain.
+  ENDLOOP.
+  MODULE TC_LISTINDENT_USER_COMMAND.
+*&SPWIZARD: MODULE TC_LISTINDENT_CHANGE_TC_ATTR.
+*&SPWIZARD: MODULE TC_LISTINDENT_CHANGE_COL_ATTR.
+
+  MODULE check_exit_command AT EXIT-COMMAND.
+  CHAIN.
+    FIELD zpscivilmember-mdt_head.
+    FIeld zpscivilmember-WELLSID.
+    Field GSC_SELECTALL.
+    FIELD GSC_RD1.
+    FIELD GSC_RD2.
+
+    MODULE user_command_8001.
+  ENDCHAIN.
+* 8001 sCREEN FLOW LOGIC end
+
+
+
+* 8002 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+*&SPWIZARD: PBO FLOW LOGIC FOR TABLECONTROL 'TC_CIVILMEMBER'
+  MODULE tc_civilmember_change_tc_attr.
+*&SPWIZARD: MODULE TC_CIVILMEMBER_CHANGE_COL_ATTR.
+  LOOP AT   gt_civilmember
+       INTO gs_civilmember
+       WITH CONTROL tc_civilmember
+       CURSOR tc_civilmember-current_line.
+    MODULE tc_civilmember_get_lines.
+*&SPWIZARD:   MODULE TC_CIVILMEMBER_CHANGE_FIELD_ATTR
+  ENDLOOP.
+
+
+  MODULE status_8002.
+*
+PROCESS AFTER INPUT.
+*&SPWIZARD: PAI FLOW LOGIC FOR TABLECONTROL 'TC_CIVILMEMBER'
+  LOOP AT gt_civilmember.
+    CHAIN.
+      FIELD gs_civilmember-sel.
+      FIELD gs_civilmember-indent_no.
+      FIELD gs_civilmember-geo_wellno.
+      FIELD gs_civilmember-head_mdt.
+      FIELD gs_civilmember-well_service.
+      FIELD gs_civilmember-cdate.
+      FIELD gs_civilmember-status.
+      MODULE tc_civilmember_modify ON CHAIN-REQUEST.
+    ENDCHAIN.
+  ENDLOOP.
+  MODULE tc_civilmember_user_command.
+*&SPWIZARD: MODULE TC_CIVILMEMBER_CHANGE_TC_ATTR.
+*&SPWIZARD: MODULE TC_CIVILMEMBER_CHANGE_COL_ATTR.
+
+
+  MODULE check_exit_command AT EXIT-COMMAND.
+  CHAIN.
+    FIELD zpscivilmember-civil_rep.
+    FIELD zpscivilmember-cm_rep.
+    FIELD zpscivilmember-log_rep.
+    FIELD zpscivilmember-laq_rep.
+    FIELD zpscivilmember-ggs_im_rep.
+    FIELD zpscivilmember-elec_rep.
+    FIELD zpscivilmember-sst_rep.
+    MODULE user_command_8002.
+  ENDCHAIN.
+* 8002 sCREEN FLOW LOGIC END
+
+
+* 9000 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_9000.
+*
+PROCESS AFTER INPUT.
+ MODULE USER_COMMAND_9000.
+* 9000 sCREEN FLOW LOGIC END
+
+
+* 9001 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_9001.
+CALL SUBSCREEN ENRTIES_SUB INCLUDING sy-repid '9002'.
+  " Call the subscreen
+
+
+
+PROCESS AFTER INPUT.
+  MODULE user_command_9001 AT EXIT-COMMAND.
+
+  CALL SUBSCREEN enrties_sub.
+
+  CHAIN.
+    FIELD zpscivilindent-indent_no.
+    MODULE fetch_data.
+  ENDCHAIN.
+
+  MODULE user_command_9001.
+* 9001 sCREEN FLOW LOGIC END
+
+* 9002 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+* MODULE STATUS_0110.
+ MODULE STATUS_9002.
+
+PROCESS AFTER INPUT.
+ MODULE USER_COMMAND_0110 at EXIT-COMMAND.
+
+* 9002 sCREEN FLOW LOGIC END
+
+* 9003 sCREEN FLOW LOGIC START
+PROCESS BEFORE OUTPUT.
+* MODULE STATUS_0110.
+*
+PROCESS AFTER INPUT.
+* MODULE USER_COMMAND_0110.
+* 9003 sCREEN FLOW LOGIC END
+
+* 9004 sCREEN FLOW LOGIC  START
+PROCESS BEFORE OUTPUT.
+ MODULE STATUS_9004.
+*
+PROCESS AFTER INPUT.
+chain.
+field:zpscivilindent-civil_rep_date,
+      zpscivilindent-cm_rep_date,
+      zpscivilindent-log_rep_date ,
+      zpscivilindent-laq_rep_date ,
+      zpscivilindent-ggs_im_rep_date ,
+      zpscivilindent-elec_rep_date,
+      zpscivilindent-sst_rep_date,
+      zpscivilmember-indent_no.
+ MODULE USER_COMMAND_9004.
+
+endchain.
+* 9004 sCREEN FLOW LOGIC  END

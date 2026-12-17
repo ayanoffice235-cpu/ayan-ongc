@@ -1,0 +1,236 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_CIVIL_INDENT_STATUS_900O01.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Module STATUS_9000 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9000 OUTPUT.
+
+  gv_tcode = sy-Tcode.
+  CLEAR :tab , gs_tab.
+  gs_tab-fcode = 'SAVE'.
+  APPEND gs_tab TO tab.
+
+  IF  gv_tcode = 'ZPSCIVILINDENT01'.
+    gv_operation = 'C'.
+    PERFORM Authorization_check.
+
+  ELSEIF gv_tcode = 'ZPSCIVILINDENT02'.
+    gv_operation = 'U'.
+    PERFORM Authorization_check.
+
+  ELSEIF gv_tcode = 'ZPSCIVILINDENT03'.
+    gv_operation = 'R'.
+    PERFORM Authorization_check.
+
+  ELSEIF gv_tcode = 'ZPSCIVILINDENT04'.
+    gv_operation = 'D'.
+    PERFORM Authorization_check.
+
+  ENDIF.
+  IF gv_tcode = 'ZPSCIVILINDENT01' OR gv_tcode = 'ZPSCIVILINDENT02' OR gv_tcode = 'ZPSCIVILINDENT013' OR gv_tcode = 'ZPSCIVILINDENT04'.
+    CASE gv_operation.
+      WHEN 'C'.
+
+        DELETE Tab WHERE fcode = 'SAVE'.
+
+        gs_tab-fcode = 'DELE'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'CHAN'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'DISP'.
+        APPEND gs_tab TO tab.
+
+      WHEN  'U'.
+
+        DELETE Tab WHERE fcode = 'SAVE'.
+        gs_tab-fcode = 'DELE'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'CREA'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'DISP'.
+        APPEND gs_tab TO tab.
+
+      WHEN  'R'.
+
+        gs_tab-fcode = 'DELE'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'CREA'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'CHAN'.
+        APPEND gs_tab TO tab.
+
+      WHEN  'D'.
+
+        gs_tab-fcode = 'CREA'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'CHAN'.
+        APPEND gs_tab TO tab.
+
+        gs_tab-fcode = 'DISP'.
+        APPEND gs_tab TO tab.
+    ENDCASE.
+  ENDIF.
+
+* EXCLUDE will HIDE the button According to Operation
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+  SET TITLEBAR 'TITLE'.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_9001 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9001 OUTPUT.
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+  SET TITLEBAR 'TITLE'.
+
+*  Document Number generated
+*  IF gv_number_generated IS INITIAL AND gv_operation = 'C'.
+*
+*    "  Generate next Indent Number only once per Create session
+*    SELECT MAX( document_no )
+*      INTO gv_documentno
+*      FROM zpscivilindent.
+*
+*****    IF gv_indent IS INITIAL.
+*****      gv_indent = 1.
+*****    ELSE.
+*****      gv_indent = gv_indent + 1.
+*****    ENDIF.
+*    gv_documentno = COND #( WHEN gv_documentno IS INITIAL THEN 1
+*                      ELSE gv_documentno + 1 ).
+*
+*    zpscivilindent-document_no = gv_documentno.
+*    gv_number_generated = 'X'.
+*
+*  ENDIF.
+
+*  End of document number generated
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_8000 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_8000 OUTPUT.
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+  SET TITLEBAR 'TITLE'.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_8001 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_8001 OUTPUT.
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+  SET TITLEBAR 'TITLE'.
+
+
+*  Hide unhide PRE workover or Joint inspection section
+LOOP AT SCREEN.
+
+  IF screen-group1 = 'JI'.
+
+    IF GSC_RD1  <> 'X'.
+      screen-active    = 0.
+      screen-invisible = 1.
+    ELSE.
+      screen-active    = 1.
+      screen-invisible = 0.
+    ENDIF.
+
+    MODIFY SCREEN.
+
+  ENDIF.
+
+  IF screen-group1 = 'PW'.
+
+    IF GSC_RD2  <> 'X'.
+      screen-active    = 0.
+      screen-invisible = 1.
+    ELSE.
+      screen-active    = 1.
+      screen-invisible = 0.
+    ENDIF.
+
+    MODIFY SCREEN.
+
+  ENDIF.
+
+
+ENDLOOP.
+
+
+
+
+ENDMODULE.
+
+*&---------------------------------------------------------------------*
+*& Module STATUS_0110 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_0110 OUTPUT.
+  SET PF-STATUS 'PF_STATUS' EXCLUDING tab.
+* SET TITLEBAR 'xxx'.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_8002 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_8002 OUTPUT.
+ SET PF-STATUS 'PF_STATUS' EXCLUDING Tab.
+ SET TITLEBAR 'Title'.
+
+
+*
+*  IF gv_8002_init IS INITIAL.
+*
+*    CLEAR GSC_DALLMEMBER.
+*    CLEAR GSC_SALLMEMBER.
+*
+**    GSC_SALLMEMBER = 'X'.
+*
+*    gv_8002_init = abap_true.
+*
+*  ENDIF.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*& Module STATUS_9002 OUTPUT
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+MODULE status_9002 OUTPUT.
+* SET PF-STATUS 'xxxxxxxx'.
+* SET TITLEBAR 'xxx'.
+
+ if GV_INDENT_VALID = abap_false or zpscivilindent-indent_no is INITIAL.
+   LOOP AT SCREEN.
+     if screen-group1 = 'PRE'.
+       screen-input = 0.
+     ENDIF.
+     MODIFY SCREEN.
+   ENDLOOP.
+ ELSE.
+      LOOP AT SCREEN.
+     if screen-group1 = 'PRE'.
+       screen-input = 1.
+     ENDIF.
+     MODIFY SCREEN.
+   ENDLOOP.
+ endif.
+ENDMODULE.

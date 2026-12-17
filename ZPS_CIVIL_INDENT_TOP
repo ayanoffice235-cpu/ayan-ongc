@@ -1,0 +1,129 @@
+*&---------------------------------------------------------------------*
+*& Include          ZPS_CIVIL_INDENT_TOP
+*&---------------------------------------------------------------------*
+*Table
+TABLES : zpscivilindent , zpscivilmember , zps_well_indent.
+
+
+
+*----------------------------------------------------------------------*
+*  Menu Painter Tab Types
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF tab_type,
+         fcode LIKE rsmpe-func,
+       END OF tab_type.
+
+
+TYPES: BEGIN OF ty_approval,
+         sel               TYPE char1,
+         indent_no         TYPE zpscivilindent-indent_no,
+         geo_wellno        TYPE zpscivilindent-geo_wellno,
+         Primary_objective TYPE  zps_well_indent-primary_job,
+         Expected_oilGain  TYPE zps_well_indent-exp_oil_rate,
+         Recieve_date      TYPE zps_well_indent-approve_date,
+         status            TYPE char10,
+       END OF ty_approval.
+
+TYPES : BEGIN OF ty_civilmember,
+          sel        TYPE char1,
+          indent_no  TYPE zpscivilmember-indent_no,
+          Geo_wellNo TYPE zpscivilmember-geo_wellno,
+          head_mdt   TYPE zpscivilmember-mdt_head,
+          WELL_SERVICE   TYPE zpscivilmember-wellsid,
+          Cdate      TYPE zpscivilmember-cdate,
+          status     TYPE char10,
+        END OF Ty_civilmember.
+
+
+TYPES: BEGIN OF ty_employee,
+         pernr TYPE pa0002-pernr,
+         name  TYPE string,
+       END OF ty_employee.
+
+DATA: gt_employee TYPE HASHED TABLE OF ty_employee
+                  WITH UNIQUE KEY pernr.
+
+DATA: gv_old_head_mdt TYPE pa0002-pernr,
+      gv_old_civil    TYPE pa0002-pernr,
+      gv_old_cm       TYPE pa0002-pernr,
+      gv_old_log      TYPE pa0002-pernr,
+      gv_old_laq      TYPE pa0002-pernr,
+      gv_old_ggs      TYPE pa0002-pernr,
+      gv_old_elec     TYPE pa0002-pernr,
+      gv_old_sst      TYPE pa0002-pernr,
+      gv_old_well      TYPE pa0002-pernr.
+
+DATA : gt_civilmember TYPE TABLE OF ty_civilmember,
+       gs_civilmember TYPE ty_civilmember.
+
+
+
+DATA: gt_HEADMDT TYPE TABLE OF ty_approval,
+      gs_HEADMDT TYPE ty_approval.
+* approver member MDT table
+*DATA : gt_civilmember TYPE TABLE OF  zpscivilmember,
+*       Gs_CIVILMEMBER TYPE zpscivilmember.
+
+DATA :gv_bukrs TYPE bukrs,
+      gv_name  TYPE emnam.
+
+
+DATA: tab    TYPE STANDARD TABLE OF tab_type WITH NON-UNIQUE DEFAULT KEY INITIAL SIZE 10,
+      gs_tab TYPE tab_type.
+
+
+*Data Declaration for Screen
+DATA : gv_operation        TYPE char1, " c = Create , U = update / change , R = read , D , Delete
+       gv_tcode            TYPE sy-tcode,
+       okk_code            TYPE sy-tcode,
+       ok_code             TYPE sy-ucomm,
+       gsc_uploaded        TYPE bool,
+       gv_number_generated TYPE bool,
+*       gv_documentNO       TYPE zpscivilindent-document_no,
+       GVPRE_indentno      TYPE zpscivilindent-indent_no,
+       GVPRE_geo_wellno    TYPE zpscivilindent-geo_wellno.
+
+*SCREEN FIELD
+DATA:gsc_headmdt       TYPE emnam,
+     gsc_wellservices  TYPE emnam,
+     gsc_rd1           TYPE char1,
+     gsc_rd2           TYPE CHar1,
+     gsc_selectall     TYPE char1,
+     gsc_deselectall   TYPE char1,
+     GSC_Civilname     TYPE emnam,
+     GSC_CMname        TYPE emnam,
+     gsc_logisticsname TYPE emnam,
+     gsc_laqname       TYPE emnam,
+     gsc_ggsimname     TYPE emnam,
+     gsc_electricalname TYPE emnam,
+     gsc_sstname       TYPE emnam,
+     GSC_Select    type char1,  "select all member
+     GSC_DALLMEMBER    type char1.   " deselect all member
+
+
+
+
+DATA: gv_role TYPE agr_users-agr_name,
+      gv_8002_init type bool.
+
+
+FIELD-SYMBOLS:
+  <fs_headmdt> LIKE LINE OF gt_headmdt,
+  <FS_Civilmember> like line of gt_civilmember.
+
+
+*
+* Upload
+DATA: gv_filename TYPE string,
+      gv_xstring  TYPE xstring,
+      gv_filelen  TYPE i.
+DATA :GV_current_doc TYPE numc10.
+*DATA :GV_POST_doc TYPE numc10.
+*DATA :GV_RIGPOST_doc TYPE numc10.
+*      gs_doc      TYPE zps_indent_store.
+Data : GV_docid_gen1 type c.
+DATA: gs_indent_store TYPE zps_indent_store.
+
+
+Data : gv_flag TYPE Bool.
+Data : GV_INDENT_VALID type Bool.

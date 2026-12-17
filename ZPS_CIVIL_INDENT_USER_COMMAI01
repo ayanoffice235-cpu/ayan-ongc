@@ -1,0 +1,375 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZPS_CIVIL_INDENT_USER_COMMAI01.
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9000  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9000 INPUT.
+
+  ok_code = sy-ucomm.
+
+  CASE ok_code.
+
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      LEAVE TO SCREEN 0.
+
+    WHEN 'CREA' OR 'DELE' OR 'CHAN' OR 'DISP'.
+
+      CASE ok_code.
+        WHEN 'CREA'.
+          gv_operation = 'C'.
+        WHEN 'DELE'.
+          gv_operation = 'D'.
+        WHEN 'CHAN'.
+          gv_operation = 'U'.
+        WHEN 'DISP'.
+          gv_operation = 'R'.
+      ENDCASE.
+
+      CLEAR tab.
+      REFRESH tab.
+
+      APPEND VALUE #( fcode = 'CREA' ) TO tab.
+      APPEND VALUE #( fcode = 'DELE' ) TO tab.
+      APPEND VALUE #( fcode = 'CHAN' ) TO tab.
+      APPEND VALUE #( fcode = 'DISP' ) TO tab.
+
+*      CALL SCREEN 9001.
+
+      CALL SCREEN 8000.   " caling screen
+  ENDCASE.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_0110  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_0110 INPUT.
+  ok_code = sy-ucomm.
+  CASE ok_code.
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      PERFORM Clear_workarea.
+      LEAVE TO SCREEN 0.
+    WHEN 'UPLOAD'.
+      PERFORM f_UPLOAD_DOCUMMENT.
+    WHEN 'READ'.
+      PERFORM f_DOWNLOAD_DOCUMENT.
+  ENDCASE.
+
+
+
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9001  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9001 INPUT.
+  DATA lv_answer TYPE c LENGTH 1.
+  ok_code = sy-ucomm.
+
+  CASE ok_code.
+
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      CALL FUNCTION 'POPUP_TO_CONFIRM'
+        EXPORTING
+          titlebar              = 'Confirm Exit'
+          text_question         = 'Unsaved data will be lost. Do you want to continue?'
+          text_button_1         = 'Yes'
+          text_button_2         = 'No'
+          default_button        = '2'
+          display_cancel_button = ' '
+        IMPORTING
+          answer                = lv_answer.
+
+      IF lv_answer = '1'.
+        PERFORM Clear_workarea.
+        LEAVE TO SCREEN 0.
+      ELSE.
+        MESSAGE 'Action cancelled.' TYPE 'S'.
+      ENDIF.
+
+    WHEN 'SUBMIT'.
+      PERFORM Submit_indent_Data.
+    WHEN 'SAVE'.
+      PERFORM save_civilindent.
+  ENDCASE.
+
+*  Logic start from here
+
+  CLEAR sy-ucomm.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  FETCH_DATA  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE fetch_data INPUT.
+*  check which operation is running if the oprationn C we neeed data from user.
+
+  IF gv_operation = 'C'.
+*check indent is approved or not
+*    IF GVPRE_indentno IS INITIAL AND gvpre_geo_wellno IS INITIAL.
+    IF zpscivilindent-indent_no IS NOT INITIAL. "start 1
+      IF gvpre_indentno <> zpscivilindent-indent_no.
+*   write your fetch logic from  here
+*         fetch data for gss or rig.
+        PERFORM Fetch_well_indent.
+        PERFORM Assign_memberData.
+
+*          assign value
+        gvpre_indentno  = zpscivilindent-indent_no.
+        gvpre_geo_wellno = zpscivilindent-geo_wellno.
+      ENDIF.
+    ENDIF. "end 1
+*    ENDIF.
+  ELSEIF gv_operation = 'D' OR  gv_operation = 'U'  OR gv_operation = 'R'.
+    PERFORM Fetch_civil_data.
+  ENDIF.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_8000  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_8000 INPUT.
+  ok_code = sy-ucomm.
+
+*  SELECT * from zpscivilmember
+*    into table gt_civilmember
+*    WHERE
+
+
+  CASE ok_code.
+
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      LEAVE TO SCREEN 0.
+
+    WHEN 'HMDT'.
+*      PERFORM Get_bukrs_name.
+*      PERFORM Authorization_check_role.
+      PERFORM Fetch_indentlist.
+      CALL SCREEN 8001.
+
+    WHEN 'MEMBER'.
+      PERFORM auth_check_member.
+      PERFORM Fetch_memberdata.
+      CALL SCREEN 8002.
+
+    WHEN  'ECIVILINDENT'.
+      PERFORM Auth_civilindent.
+      CALL SCREEN 9001.
+
+    WHEN 'FSUBMIT'.
+      CALL SCREEN 9004.
+
+  ENDCASE.
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_8001  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_8001 INPUT.
+  ok_code = sy-ucomm.
+
+
+  CASE ok_code.
+
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      LEAVE TO SCREEN 0.
+      CLEAR :zpscivilmember-mdt_head, gsc_headmdt, gsc_wellservices, zpscivilmember-wellsid.
+
+    WHEN 'GETCPF'.
+      PERFORM Fetch_get_cpfid.
+
+    WHEN 'GETCPFWELL'.
+      PERFORM Fetch_get_cpfidWELL.
+
+    WHEN 'JI'.
+      PERFORM clear_pre_value.
+    WHEN  'PRE'.
+      PERFORM clear_JI_value.
+
+    WHEN 'SELECTALL'.
+      PERFORM Select_all_headMDT.
+
+    WHEN 'DESELECTALL'.
+      PERFORM deselect_all_headmdt.
+    WHEN 'SELECT'.
+      IF gsc_selectall = 'X'.
+        PERFORM Select_all_headMDT.
+      ELSE.
+        PERFORM deselect_all_headmdt.
+      ENDIF.
+
+    WHEN 'SUBMITMDT'.
+      PERFORM Fill_civilmember.
+
+
+  ENDCASE.
+  PERFORM Fill_name.
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  CHECK_EXIT_COMMAND  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE check_exit_command INPUT.
+  IF sy-ucomm = 'BACK' OR sy-ucomm =  'EXIT' OR sy-ucomm = 'CANCLE'.
+    CLEAR :zpscivilmember-mdt_head, gsc_headmdt, gsc_wellservices, zpscivilmember-wellsid.
+    LEAVE TO SCREEN 0.
+
+  ENDIF.
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_8002  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_8002 INPUT.
+
+
+  PERFORM Fill_MemberName.
+
+
+
+  OK_code = sy-ucomm.
+  CASE ok_code.
+    WHEN 'BACK' OR 'EXIT' OR 'EXIT'.
+      CLEAR :sy-ucomm , ok_code.
+      LEAVE TO SCREEN 0.
+
+    WHEN : 'SUBMIT'.
+      PERFORM update_civilmember.
+
+    WHEN : 'SELECTALL'.
+      PERFORM Select_All_record.
+
+    WHEN : 'DESELECTALL'.
+      PERFORM select_deselect.
+    WHEN : 'SELECT'.
+      IF gsc_select = 'X'.
+        PERFORM Select_All_record.
+      ELSE.
+        PERFORM select_deselect.
+      ENDIF.
+
+
+  ENDCASE.
+
+
+
+ENDMODULE.
+*&---------------------------------------------------------------------*
+*&      Module  USER_COMMAND_9004  INPUT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+MODULE user_command_9004 INPUT.
+
+
+*if gv_flag <> abap_true.
+  IF zpscivilmember-indent_no IS NOT INITIAL.
+*gv_flag = ABAP_true.
+    SELECT SINGLE * FROM zpscivilmember
+      WHERE indent_no = @zpscivilmember-indent_no
+      INTO @zpscivilmember.
+
+
+    IF sy-subrc <> 0.
+      MESSAGE : 'No indent found for this Indent No. Please Choose different Indent No' TYPE 'E'.
+    ENDIF.
+
+    SELECT SINGLE civil_rep_date, cm_rep_date , log_rep_date , laq_rep_date , ggs_im_rep_date , elec_rep_date
+      , sst_rep_date
+    FROM zpscivilindent
+      INTO CORRESPONDING FIELDS OF @zpscivilindent
+      WHERE indent_No = @zpscivilmember-indent_no.
+
+    IF sy-subrc <> 0.
+      MESSAGE : 'Data not found in civilindent for submited user' TYPE 'I'.
+    ENDIF.
+  ENDIF.
+*endif.
+
+
+  ok_code = sy-ucomm.
+
+
+  CASE ok_code.
+    WHEN 'BACK' OR 'EXIT' OR 'CANCLE'.
+      CLEAR :zpscivilmember.
+      LEAVE TO SCREEN 0.
+
+    WHEN 'CIVILSUB'.
+      zpscivilindent-civil_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'C&MSUB'.
+      zpscivilindent-cm_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'LOGSUB'.
+      zpscivilindent-log_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'LAQSUB'.
+      zpscivilindent-laq_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'GGSSUB'.
+      zpscivilindent-ggs_im_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'ECSUB'.
+      zpscivilindent-elec_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+    WHEN 'SSTSUB'.
+      zpscivilindent-sst_rep_date = sy-datum.
+      zpscivilindent-indent_no = zpscivilmember-indent_no.
+      MODIFY zpscivilindent FROM zpscivilindent.
+      IF sy-subrc = 0.
+        COMMIT WORK.
+      ENDIF.
+
+  ENDCASE.
+
+  MODIFY zpscivilindent FROM zpscivilindent.
+  IF sy-subrc = 0.
+    COMMIT WORK.
+  ENDIF.
+
+
+
+
+ENDMODULE.
